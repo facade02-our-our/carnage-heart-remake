@@ -64,6 +64,9 @@ export class BattleCanvasRenderer {
   private readonly bgCache: HTMLCanvasElement;
   private cachedArenaKey = '';
   private colors: PaletteColors;
+  private lastArenaW = 800;
+  private lastArenaH = 500;
+  private lastMechs: { id: string; x: number; y: number; r: number }[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -77,6 +80,23 @@ export class BattleCanvasRenderer {
   public invalidateTheme(): void {
     this.colors = readPaletteColors();
     this.cachedArenaKey = '';
+  }
+
+  public pickMechAtClientPoint(clientX: number, clientY: number): string | null {
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const wx = ((clientX - rect.left) / rect.width) * this.lastArenaW;
+    const wy = ((clientY - rect.top) / rect.height) * this.lastArenaH;
+    let bestId: string | null = null;
+    let bestD = 34;
+    for (const m of this.lastMechs) {
+      const d = Math.hypot(wx - m.x, wy - m.y);
+      if (d <= Math.max(m.r + 12, 24) && d < bestD) {
+        bestD = d;
+        bestId = m.id;
+      }
+    }
+    return bestId;
   }
 
   private ensureBackgroundCache(arena: ArenaDef): void {
@@ -154,6 +174,11 @@ export class BattleCanvasRenderer {
 
   public render(state: BattleState, overlays: RenderOverlays): void {
     const arena = state.arena;
+    this.lastArenaW = arena.width;
+    this.lastArenaH = arena.height;
+    this.lastMechs = state.mechs
+      .filter((m) => m.alive)
+      .map((m) => ({ id: m.id, x: m.x, y: m.y, r: CHASSIS_CATALOG[m.chassisId].radius }));
     this.ensureBackgroundCache(arena);
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -233,9 +258,62 @@ export class BattleCanvasRenderer {
       }
     }
 
-    // 4. Projectiles
+    // 4. Projectiles (including EMP & high-arc Mortar with target zone reticle)
     for (const p of state.projectiles) {
-      if (p.kind === 'missile') {
+      if (p.kind === 'mortar') {
+        if (p.targetX !== undefined && p.targetY !== undefined) {
+          ctx.save();
+          ctx.strokeStyle = c.warning;
+          ctx.globalAlpha = 0.5;
+          ctx.setLineDash([4, 3]);
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(p.targetX, p.targetY, p.blastRadius ?? 60, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (p.trail && p.trail.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = c.warning;
+          ctx.globalAlpha = 0.4;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(p.trail[0].x, p.trail[0].y);
+          for (let k = 1; k < p.trail.length; k++) ctx.lineTo(p.trail[k].x, p.trail[k].y);
+          ctx.stroke();
+          ctx.restore();
+        }
+        const frac = p.maxLife ? Math.max(0, Math.min(1, 1 - p.life / p.maxLife)) : 0.5;
+        const arcScale = 1 + Math.sin(frac * Math.PI) * 0.9;
+        ctx.save();
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4.5 * arcScale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (p.kind === 'emp') {
+        if (p.trail && p.trail.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = '#a855f7';
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(p.trail[0].x, p.trail[0].y);
+          for (let k = 1; k < p.trail.length; k++) ctx.lineTo(p.trail[k].x, p.trail[k].y);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.save();
+        ctx.fillStyle = '#a855f7';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f3e8ff';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (p.kind === 'missile') {
         if (p.trail && p.trail.length > 1) {
           ctx.save();
           ctx.strokeStyle = p.team === 'player' ? c.warning : c.enemy;
@@ -288,6 +366,61 @@ export class BattleCanvasRenderer {
       }
     }
 
+    // 4b. Sniper Laser Beams, Beam Blade Slashes & Shockwave Rings
+    const colorByKey = (k: string) => {
+      if (k === 'player') return c.player;
+      if (k === 'enemy') return c.enemy;
+      if (k === 'plasma') return c.plasma;
+      if (k === 'laser') return '#2dd4bf';
+      if (k === 'blade') return '#34d399';
+      if (k === 'emp') return '#a855f7';
+      if (k === 'smoke') return c.isLight ? 'rgba(71,85,105,0.45)' : 'rgba(148,163,184,0.38)';
+      if (k === 'accent') return c.accent;
+      if (k === 'muted') return c.muted;
+      return c.warning;
+    };
+
+    for (const sw of state.shockwaves) {
+      const u = 1 - sw.life / sw.maxLife;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - u) * 0.72;
+      ctx.strokeStyle = colorByKey(sw.colorKey);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, Math.max(4, sw.maxRadius * u), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const b of state.beams) {
+      const alpha = Math.max(0, b.life / b.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.45;
+      ctx.strokeStyle = colorByKey(b.colorKey);
+      ctx.lineWidth = b.width * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1.2, b.width * 0.55);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const sl of state.slashes) {
+      const alpha = Math.max(0, sl.life / sl.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.strokeStyle = colorByKey(sl.colorKey);
+      ctx.lineWidth = 6 * alpha + 2;
+      ctx.beginPath();
+      ctx.arc(sl.x, sl.y, sl.radius * 0.82, sl.angle - sl.arc * 0.5, sl.angle + sl.arc * 0.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // 5. Mechs (destroyed markers first, then ground mechs, then airborne jumpers on top)
     for (const m of state.mechs) {
       if (!m.alive) {
@@ -312,15 +445,6 @@ export class BattleCanvasRenderer {
     }
 
     // 6. Particles & Damage Popups
-    const colorByKey = (k: string) => {
-      if (k === 'player') return c.player;
-      if (k === 'enemy') return c.enemy;
-      if (k === 'plasma') return c.plasma;
-      if (k === 'accent') return c.accent;
-      if (k === 'muted') return c.muted;
-      return c.warning;
-    };
-
     for (const pt of state.particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -481,6 +605,32 @@ export class BattleCanvasRenderer {
       ctx.restore();
     }
 
+    // Active Aegis Shield aura
+    if (m.shieldActive && m.shield > 0) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+      ctx.strokeStyle = c.plasma;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, r + 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Active ECM Jammer pulse ring
+    if (m.ecmTimer > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#a855f7';
+      ctx.globalAlpha = 0.55;
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, r + 11, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.translate(m.x, m.y);
 
@@ -493,7 +643,7 @@ export class BattleCanvasRenderer {
     ctx.scale(jumpScale, jumpScale);
     ctx.rotate(m.angle);
 
-    ctx.fillStyle = mainColor;
+    ctx.fillStyle = m.hitFlashTimer > 0 ? '#ffffff' : mainColor;
     ctx.strokeStyle = c.fg;
     ctx.lineWidth = 1.5;
 
@@ -539,7 +689,7 @@ export class BattleCanvasRenderer {
       ctx.fillStyle = c.highCoverStroke;
       ctx.fillRect(-r * 0.95, -r * 0.95, r * 1.9, r * 0.4);
       ctx.fillRect(-r * 0.95, r * 0.55, r * 1.9, r * 0.4);
-      ctx.fillStyle = mainColor;
+      ctx.fillStyle = m.hitFlashTimer > 0 ? '#ffffff' : mainColor;
       ctx.beginPath();
       ctx.rect(-r * 0.85, -r * 0.65, r * 1.7, r * 1.3);
       ctx.fill();
@@ -559,8 +709,8 @@ export class BattleCanvasRenderer {
     }
 
     // Main barrel & visor core
-    ctx.fillStyle = c.fg;
-    ctx.fillRect(r * 0.25, -2.5, r * 0.88, 5);
+    ctx.fillStyle = m.primaryWeapon === 'blade' ? '#34d399' : m.primaryWeapon === 'laser' ? '#2dd4bf' : c.fg;
+    ctx.fillRect(r * 0.25, -2.5, m.primaryWeapon === 'laser' ? r * 1.25 : r * 0.88, 5);
     ctx.fillStyle = m.overheated ? c.warning : c.bg;
     ctx.beginPath();
     ctx.arc(r * 0.12, 0, r * 0.3, 0, Math.PI * 2);
@@ -568,20 +718,29 @@ export class BattleCanvasRenderer {
 
     ctx.restore();
 
-    // Overhead mini HP + Heat bars & name
-    const bw = 40;
+    // Overhead mini HP + Shield + Heat bars & name
+    const bw = 42;
     const bx = m.x - bw / 2;
-    const by = m.y - r - 15;
+    const by = m.y - r - 17;
     ctx.fillStyle = c.isLight ? 'rgba(15,23,42,0.18)' : 'rgba(0,0,0,0.55)';
     ctx.fillRect(bx, by, bw, 5);
     ctx.fillStyle = m.team === 'player' ? c.success : c.enemy;
     ctx.fillRect(bx, by, bw * Math.max(0, m.hp / m.maxHp), 5);
+    let nextY = by + 6;
+    if (m.shieldMax > 0) {
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(bx, nextY, bw, 2.5);
+      ctx.fillStyle = c.plasma;
+      ctx.fillRect(bx, nextY, bw * Math.max(0, m.shield / m.shieldMax), 2.5);
+      nextY += 3;
+    }
     ctx.fillStyle = m.overheated ? c.enemy : c.warning;
-    ctx.fillRect(bx, by + 6, bw * Math.min(1, m.heat / 100), 2.5);
+    ctx.fillRect(bx, nextY, bw * Math.min(1, m.heat / 100), 2.5);
 
     ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
     ctx.fillStyle = c.fg;
     ctx.textAlign = 'center';
-    ctx.fillText(isAirborne ? `${m.name} ▲` : m.name, m.x, by - 4);
+    const tag = isAirborne ? ' ▲' : m.ecmTimer > 0 ? ' 📡' : m.empDebuffTimer > 0 ? ' ⚡' : '';
+    ctx.fillText(`${m.name}${tag}`, m.x, by - 4);
   }
 }

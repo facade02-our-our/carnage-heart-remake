@@ -57,7 +57,7 @@ export type ChipType =
   | 'CALL_SUB'
   | 'FLAG_SET'
   | 'FLAG_CHECK'
-  // Sensors & Conditions (10)
+  // Sensors & Conditions (12)
   | 'SCAN_ANGLE'
   | 'SCAN_DIST'
   | 'SCAN_CONE'
@@ -68,6 +68,8 @@ export type ChipType =
   | 'ENEMY_STAT'
   | 'SCAN_ALLY'
   | 'ALLY_STAT'
+  | 'SCAN_COVER'
+  | 'SCAN_STATUS'
   // Target & Movement (6)
   | 'TARGET_LOCK'
   | 'MOVE_FWD'
@@ -75,11 +77,17 @@ export type ChipType =
   | 'TURN'
   | 'BOOST'
   | 'JUMP_JET'
-  // Weapons & Tactical Actions (5)
+  // Weapons & Tactical Modules (11)
   | 'FIRE_MG'
   | 'FIRE_MISSILE'
   | 'FIRE_PLASMA'
   | 'FIRE_SHOTGUN'
+  | 'FIRE_LASER'
+  | 'MELEE_SLASH'
+  | 'FIRE_EMP'
+  | 'FIRE_MORTAR'
+  | 'TOGGLE_SHIELD'
+  | 'ACTIVATE_ECM'
   | 'COOL_VENT';
 
 export type ChipParams = Record<string, string | number | boolean>;
@@ -119,8 +127,11 @@ export interface ChipProgram {
 }
 
 export type ChassisId = 'light' | 'balanced' | 'hover' | 'quad' | 'heavy';
-export type PrimaryWeaponId = 'mg' | 'shotgun' | 'plasma';
-export type SecondaryWeaponId = 'missile' | 'heavy_missile' | 'none';
+export type PrimaryWeaponId = 'mg' | 'shotgun' | 'plasma' | 'laser' | 'blade';
+export type SecondaryWeaponId = 'missile' | 'heavy_missile' | 'emp' | 'mortar' | 'none';
+export type AuxModuleId = 'none' | 'shield' | 'ecm' | 'cooler' | 'overdrive';
+export type ArmorTypeId = 'standard' | 'composite' | 'reactive';
+export type ArenaBiome = 'europa' | 'io' | 'ganymede';
 export type TeamId = 'player' | 'enemy';
 
 export interface ChassisDef {
@@ -151,6 +162,8 @@ export interface OkeModelBlueprint {
   chassisId: ChassisId;
   primaryWeapon: PrimaryWeaponId;
   secondaryWeapon: SecondaryWeaponId;
+  auxModule?: AuxModuleId;
+  armorType?: ArmorTypeId;
   cpuTier: CpuTier;
   programId: string;
   buildCost: number;
@@ -175,6 +188,7 @@ export interface SpawnPoint {
 export interface ArenaDef {
   id: string;
   name: string;
+  biome?: ArenaBiome;
   width: number;
   height: number;
   obstacles: ObstacleRect[];
@@ -194,6 +208,12 @@ export interface MechIntent {
   fireMissile: boolean;
   firePlasma: boolean;
   fireShotgun: boolean;
+  fireLaser: boolean;
+  meleeSlash: boolean;
+  fireEmp: boolean;
+  fireMortar: boolean;
+  shieldMode: 'on' | 'off' | null;
+  activateEcm: boolean;
   coolVent: boolean;
 }
 
@@ -210,7 +230,8 @@ export type ActiveSensorOverlay =
   | { kind: 'cone'; dir: string; fov: number; range: number; hit: boolean }
   | { kind: 'wall'; angle: number; range: number; hit: boolean }
   | { kind: 'threat'; range: number; hit: boolean }
-  | { kind: 'ally'; range: number; hit: boolean };
+  | { kind: 'ally'; range: number; hit: boolean }
+  | { kind: 'cover'; range: number; hit: boolean };
 
 export interface MechRuntimeState {
   id: string;
@@ -220,6 +241,8 @@ export interface MechRuntimeState {
   chassisId: ChassisId;
   primaryWeapon: PrimaryWeaponId;
   secondaryWeapon: SecondaryWeaponId;
+  auxModule: AuxModuleId;
+  armorType: ArmorTypeId;
   x: number;
   y: number;
   vx: number;
@@ -231,11 +254,24 @@ export interface MechRuntimeState {
   overheated: boolean;
   en: number;
   enMax: number;
+  shield: number;
+  shieldMax: number;
+  shieldActive: boolean;
+  ecmTimer: number;
+  ecmCd: number;
+  empDebuffTimer: number;
+  hitFlashTimer: number;
+  muzzleFlashTimer: number;
+  muzzleFlashKind: ProjectileKind | 'laser' | 'blade' | null;
   missiles: number;
   mgCd: number;
   missileCd: number;
   plasmaCd: number;
   shotgunCd: number;
+  laserCd: number;
+  bladeCd: number;
+  empCd: number;
+  mortarCd: number;
   dashCd: number;
   dashTimer: number;
   dashVx: number;
@@ -261,7 +297,7 @@ export interface MechRuntimeState {
   };
 }
 
-export type ProjectileKind = 'mg' | 'missile' | 'plasma' | 'shotgun';
+export type ProjectileKind = 'mg' | 'missile' | 'plasma' | 'shotgun' | 'emp' | 'mortar';
 
 export interface Projectile {
   id: number;
@@ -278,16 +314,23 @@ export interface Projectile {
   dmg: number;
   radius: number;
   life: number;
+  maxLife?: number;
   targetId: string | null;
   highAltitude?: boolean;
+  empHeat?: number;
+  blastRadius?: number;
+  targetX?: number;
+  targetY?: number;
   trail?: { x: number; y: number }[];
 }
 
 export interface BattleParticle {
   x: number;
   y: number;
+  z?: number;
   vx: number;
   vy: number;
+  vz?: number;
   life: number;
   maxLife: number;
   size: number;
@@ -303,6 +346,45 @@ export interface DamagePopup {
   colorKey: string;
 }
 
+export interface BeamEffect {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  z: number;
+  colorKey: string;
+  width: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface SlashEffect {
+  x: number;
+  y: number;
+  angle: number;
+  radius: number;
+  arc: number;
+  colorKey: string;
+  life: number;
+  maxLife: number;
+}
+
+export interface ShockwaveEffect {
+  x: number;
+  y: number;
+  z: number;
+  maxRadius: number;
+  colorKey: string;
+  life: number;
+  maxLife: number;
+}
+
+export interface KillFeedEntry {
+  time: number;
+  text: string;
+  colorKey: string;
+}
+
 export interface BattleState {
   seed: number;
   arena: ArenaDef;
@@ -310,6 +392,10 @@ export interface BattleState {
   projectiles: Projectile[];
   particles: BattleParticle[];
   popups: DamagePopup[];
+  beams: BeamEffect[];
+  slashes: SlashEffect[];
+  shockwaves: ShockwaveEffect[];
+  killFeed: KillFeedEntry[];
   nextProjId: number;
   time: number;
   maxTime: number;
@@ -341,7 +427,14 @@ export interface LintIssue {
   board: BoardId;
   x: number;
   y: number;
-  code: 'OUT_OF_BOUNDS' | 'EMPTY_TARGET' | 'UNREACHABLE' | 'POTENTIAL_LOOP' | 'INVALID_SUB' | 'MISSING_START';
+  code:
+    | 'OUT_OF_BOUNDS'
+    | 'EMPTY_TARGET'
+    | 'UNREACHABLE'
+    | 'POTENTIAL_LOOP'
+    | 'INVALID_SUB'
+    | 'MISSING_START'
+    | 'HARDWARE_MISMATCH';
   message: string;
 }
 

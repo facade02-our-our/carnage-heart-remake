@@ -33,6 +33,12 @@ export function createEmptyIntent(): MechIntent {
     fireMissile: false,
     firePlasma: false,
     fireShotgun: false,
+    fireLaser: false,
+    meleeSlash: false,
+    fireEmp: false,
+    fireMortar: false,
+    shieldMode: null,
+    activateEcm: false,
     coolVent: false
   };
 }
@@ -300,7 +306,7 @@ export function evaluateChipProgram(
             if (proj.team === mech.team) continue;
             if (dist2D(mech.x, mech.y, proj.x, proj.y) <= range) {
               const dot = (mech.x - proj.x) * proj.vx + (mech.y - proj.y) * proj.vy;
-              if (dot > 0 || proj.kind === 'missile') {
+              if (dot > 0 || proj.kind === 'missile' || proj.kind === 'mortar') {
                 threat = true;
                 break;
               }
@@ -318,6 +324,7 @@ export function evaluateChipProgram(
           if (p.stat === 'hp') cur = (mech.hp / mech.maxHp) * 100;
           else if (p.stat === 'heat') cur = mech.heat;
           else if (p.stat === 'en') cur = (mech.en / mech.enMax) * 100;
+          else if (p.stat === 'shield') cur = mech.shieldMax > 0 ? (mech.shield / mech.shieldMax) * 100 : 0;
           else if (p.stat === 'missiles') cur = mech.missiles;
           const val = Number(p.val) || 0;
           branchResult = p.op === 'lt' ? cur < val : cur > val;
@@ -340,6 +347,10 @@ export function evaluateChipProgram(
             branchResult = false;
           } else if (p.check === 'overheated') {
             branchResult = targetSnap.enemy.overheated;
+          } else if (p.check === 'shield_on') {
+            branchResult = targetSnap.enemy.shieldActive && targetSnap.enemy.shield > 0;
+          } else if (p.check === 'jammed') {
+            branchResult = targetSnap.enemy.empDebuffTimer > 0;
           } else {
             const hpPct = (targetSnap.enemy.hp / targetSnap.enemy.maxHp) * 100;
             const val = Number(p.val) || 35;
@@ -378,6 +389,44 @@ export function evaluateChipProgram(
             branchResult = allies.length < val;
           }
           desc = `隊友況(${def.paramLabel(p)})`;
+          nextDir = branchResult ? cell.trueDir || 'NONE' : cell.falseDir || 'NONE';
+          break;
+        }
+
+        case 'SCAN_COVER': {
+          const range = Number(p.range) || 120;
+          let nearCover = false;
+          for (const ob of state.arena.obstacles) {
+            const cxOb = Math.max(ob.x, Math.min(mech.x, ob.x + ob.w));
+            const cyOb = Math.max(ob.y, Math.min(mech.y, ob.y + ob.h));
+            if (dist2D(mech.x, mech.y, cxOb, cyOb) <= range) {
+              nearCover = true;
+              break;
+            }
+          }
+          branchResult = nearCover;
+          activeSensors.push({ kind: 'cover', range, hit: nearCover });
+          desc = `掃掩體(${range}m)`;
+          nextDir = branchResult ? cell.trueDir || 'NONE' : cell.falseDir || 'NONE';
+          break;
+        }
+
+        case 'SCAN_STATUS': {
+          const chk = String(p.check || 'self_ecm_ready');
+          if (chk === 'self_shield_on') {
+            branchResult = mech.shieldActive && mech.shield > 0;
+          } else if (chk === 'self_ecm_ready') {
+            branchResult = mech.auxModule === 'ecm' && mech.ecmCd <= 0 && mech.ecmTimer <= 0 && mech.en >= 26;
+          } else if (chk === 'enemy_shield_on') {
+            branchResult = !!(targetSnap.enemy && targetSnap.enemy.shieldActive && targetSnap.enemy.shield > 0);
+          } else if (chk === 'enemy_jammed') {
+            branchResult = !!(targetSnap.enemy && targetSnap.enemy.empDebuffTimer > 0);
+          } else if (chk === 'self_emp') {
+            branchResult = mech.empDebuffTimer > 0;
+          } else {
+            branchResult = false;
+          }
+          desc = `電戰盾況(${def.paramLabel(p)})`;
           nextDir = branchResult ? cell.trueDir || 'NONE' : cell.falseDir || 'NONE';
           break;
         }
@@ -433,6 +482,42 @@ export function evaluateChipProgram(
         case 'FIRE_SHOTGUN':
           intent.fireShotgun = true;
           desc = '射擊:散彈砲';
+          nextDir = cell.outDir || 'NONE';
+          break;
+
+        case 'FIRE_LASER':
+          intent.fireLaser = true;
+          desc = '射擊:狙擊雷射';
+          nextDir = cell.outDir || 'NONE';
+          break;
+
+        case 'MELEE_SLASH':
+          intent.meleeSlash = true;
+          desc = '近戰:光束刃';
+          nextDir = cell.outDir || 'NONE';
+          break;
+
+        case 'FIRE_EMP':
+          intent.fireEmp = true;
+          desc = '射擊:EMP彈';
+          nextDir = cell.outDir || 'NONE';
+          break;
+
+        case 'FIRE_MORTAR':
+          intent.fireMortar = true;
+          desc = '射擊:迫擊砲';
+          nextDir = cell.outDir || 'NONE';
+          break;
+
+        case 'TOGGLE_SHIELD':
+          intent.shieldMode = p.mode === 'off' ? 'off' : 'on';
+          desc = intent.shieldMode === 'off' ? '關閉護盾' : '展開護盾';
+          nextDir = cell.outDir || 'NONE';
+          break;
+
+        case 'ACTIVATE_ECM':
+          intent.activateEcm = true;
+          desc = '啟動ECM';
           nextDir = cell.outDir || 'NONE';
           break;
 

@@ -137,11 +137,11 @@ export const CHIP_CATALOG: Record<ChipType, ChipDef> = {
   SELF_STAT: {
     type: 'SELF_STAT', name: '自身狀態', en: 'SELF STAT', short: '自狀態',
     cat: 'sensor', catLabel: '偵測判斷', branch: true,
-    desc: '檢查自身的裝甲 HP%、熱量 Heat%、推進能源 EN% 或剩餘飛彈數。',
-    tip: '熱量超過 78% 時轉接「主動排熱」或暫停開火，能徹底避免過熱停機被集火。',
+    desc: '檢查自身的裝甲 HP%、熱量 Heat%、推進能源 EN%、護盾值 Shield% 或剩餘副武彈藥數。',
+    tip: '熱量超過 78% 時轉接「主動排熱」，或 EN 低於 25% 時暫時關閉能量護盾保命！',
     defaultParams: () => ({ stat: 'heat', op: 'gt', val: 80 }),
     paramLabel: (p) => {
-      const s = { hp: '血', heat: '熱', en: '能', missiles: '彈' }[String(p.stat)] || '熱';
+      const s = { hp: '血', heat: '熱', en: '能', shield: '盾', missiles: '彈' }[String(p.stat)] || '熱';
       const u = p.stat === 'missiles' ? '' : '%';
       return `${s}${p.op === 'lt' ? '<' : '>'}${p.val}${u}`;
     }
@@ -150,18 +150,20 @@ export const CHIP_CATALOG: Record<ChipType, ChipDef> = {
     type: 'CHECK_LOS', name: '掩體視線', en: 'LINE OF SIGHT', short: '查視線',
     cat: 'sensor', catLabel: '偵測判斷', branch: true,
     desc: '檢查我方與鎖定目標之間是否暢通無掩體遮擋：視線暢通走「是」，被牆擋住走「否」。',
-    tip: '被掩體擋住時別浪費子彈！把「否」接到側向橫移或繞背，就能聰明地探頭開火。',
+    tip: '被掩體擋住時別浪費子彈！把「否」接到側向橫移，或直接改射「曲射迫擊砲」越牆轟炸！',
     defaultParams: () => ({}),
     paramLabel: () => '視線暢通?'
   },
   ENEMY_STAT: {
     type: 'ENEMY_STAT', name: '敵方狀態', en: 'ENEMY STAT', short: '敵狀態',
     cat: 'sensor', catLabel: '偵測判斷', branch: true,
-    desc: '偵測目前鎖定敵機的狀態：裝甲 HP% 或是否處於過熱狀態。',
-    tip: '發現敵方「過熱中」或「HP < 30%」時，立刻衝刺拉近補電漿砲或散彈收頭！',
+    desc: '偵測目前鎖定敵機的狀態：裝甲 HP%、是否過熱、是否展開能量護盾或正受干擾。',
+    tip: '發現敵方「開護盾」時切近戰光束刃破盾，發現「過熱中」就衝刺收頭！',
     defaultParams: () => ({ check: 'hp_lt', val: 35 }),
     paramLabel: (p) => {
       if (p.check === 'overheated') return '敵過熱?';
+      if (p.check === 'shield_on') return '敵開盾?';
+      if (p.check === 'jammed') return '敵受擾?';
       return `敵血${p.check === 'hp_gt' ? '>' : '<'}${p.val}%`;
     }
   },
@@ -169,7 +171,7 @@ export const CHIP_CATALOG: Record<ChipType, ChipDef> = {
     type: 'SCAN_ALLY', name: '隊友偵測', en: 'ALLY SCAN', short: '掃隊友',
     cat: 'sensor', catLabel: '偵測判斷', branch: true,
     desc: '偵測指定距離內是否有友方 OKE（3v3 小隊編隊專用）。',
-    tip: '距離太近（如 <80m）時散開橫移，可避免兩架機甲擠在一起互相擋槍或同吃飛彈。',
+    tip: '距離太近（如 <80m）時散開橫移，可避免兩架機甲擠在一起互相擋槍或同吃迫擊砲。',
     defaultParams: () => ({ op: 'lt', dist: 90 }),
     paramLabel: (p) => `友${p.op === 'lt' ? '<' : '>'}${p.dist}m`
   },
@@ -180,6 +182,29 @@ export const CHIP_CATALOG: Record<ChipType, ChipDef> = {
     tip: '例如「存活友機 < 2」時切換成保守風箏，或「友軍最低血量 < 40%」時主動壓上吸引火力！',
     defaultParams: () => ({ check: 'alive_lt', val: 2 }),
     paramLabel: (p) => p.check === 'min_hp_lt' ? `友血<${p.val}%` : `友存<${p.val}機`
+  },
+  SCAN_COVER: {
+    type: 'SCAN_COVER', name: '掩體偵測', en: 'COVER SCAN', short: '掃掩體',
+    cat: 'sensor', catLabel: '偵測判斷', branch: true,
+    desc: '偵測機體周圍指定半徑內是否存在高牆或矮牆掩體，用來判斷地形優勢。',
+    tip: '狙擊機與迫擊砲機可依掩體位置調整走位；近戰刺客發現身旁有掩體時可藉機跳躍繞背！',
+    defaultParams: () => ({ range: 120 }),
+    paramLabel: (p) => `掩體<${p.range}m`
+  },
+  SCAN_STATUS: {
+    type: 'SCAN_STATUS', name: '電戰與護盾', en: 'EWAR STATUS', short: '電戰盾況',
+    cat: 'sensor', catLabel: '偵測判斷', branch: true,
+    desc: '檢查戰術模組與電子戰狀態：自身開盾中、ECM 冷卻就緒、敵方開盾、敵受干擾或自身受 EMP 影響。',
+    tip: '將「ECM 就緒?」接在「來襲彈道」或近身突入前，可在關鍵瞬間廢掉敵方飛彈海！',
+    defaultParams: () => ({ check: 'self_ecm_ready' }),
+    paramLabel: (p) =>
+      ({
+        self_shield_on: '自開盾?',
+        self_ecm_ready: 'ECM就緒?',
+        enemy_shield_on: '敵開盾?',
+        enemy_jammed: '敵受擾?',
+        self_emp: '自受EMP?'
+      }[String(p.check)] || 'ECM就緒?')
   },
 
   // =========================================================================
@@ -240,7 +265,7 @@ export const CHIP_CATALOG: Record<ChipType, ChipDef> = {
   },
 
   // =========================================================================
-  // Weapons & Tactical Actions (5)
+  // Weapons & Tactical Modules (11)
   // =========================================================================
   FIRE_MG: {
     type: 'FIRE_MG', name: '脈衝機槍', en: 'PULSE MG', short: '脈衝槍',
@@ -253,7 +278,7 @@ export const CHIP_CATALOG: Record<ChipType, ChipDef> = {
   FIRE_MISSILE: {
     type: 'FIRE_MISSILE', name: '追蹤飛彈', en: 'MISSILE', short: '追飛彈',
     cat: 'weapon', catLabel: '武裝攻擊', branch: false,
-    desc: '發射弧線導引追蹤飛彈，中遠距離威脅極大，但彈藥有限且會被掩體阻擋。',
+    desc: '發射弧線導引追蹤飛彈，中遠距離威脅極大，但彈藥有限且可能受敵方 ECM 干擾。',
     tip: '建議將出口連往主武器晶片：即使飛彈打空，仍會順暢自動切換直射武器開火！',
     defaultParams: () => ({}),
     paramLabel: () => '導引彈頭'
@@ -273,6 +298,54 @@ export const CHIP_CATALOG: Record<ChipType, ChipDef> = {
     tip: '非常適合近身突擊型輕裝機或反制繞背敵人，搭配「敵距離 < 145m」使用效果絕佳。',
     defaultParams: () => ({}),
     paramLabel: () => '5發扇形'
+  },
+  FIRE_LASER: {
+    type: 'FIRE_LASER', name: '狙擊雷射', en: 'SNIPER LASER', short: '狙擊雷射',
+    cat: 'weapon', catLabel: '武裝攻擊', branch: false,
+    desc: '發射超高速瞬發雷射光束（射程 540m），精準無彈道飛行延遲；裝備狙擊雷射主武時傷害最大。',
+    tip: '搭配「掩體視線」與「正前方方位」條件使用，並輔以「外掛液冷散熱鰭」維持高射速！',
+    defaultParams: () => ({}),
+    paramLabel: () => '瞬發光束'
+  },
+  MELEE_SLASH: {
+    type: 'MELEE_SLASH', name: '光束刃斬擊', en: 'BEAM BLADE', short: '光束刃',
+    cat: 'weapon', catLabel: '武裝攻擊', branch: false,
+    desc: '對前方 78m 扇形範圍發動高熱光束刃斬擊，低產熱耗少許 EN，對能量護盾造成 1.85 倍破盾傷害！',
+    tip: '近戰刺客王牌！搭配「敵距離 < 85m」觸發，距離不夠時出口連往脈衝機槍或前進突刺。',
+    defaultParams: () => ({}),
+    paramLabel: () => '近距破盾'
+  },
+  FIRE_EMP: {
+    type: 'FIRE_EMP', name: 'EMP 干擾彈', en: 'EMP PULSE', short: 'EMP彈',
+    cat: 'weapon', catLabel: '武裝攻擊', branch: false,
+    desc: '發射電磁干擾彈（需副武掛載 EMP 彈），命中大幅推升敵機 +42 熱量並干擾射控 2.4 秒！',
+    tip: '用來強制引爆重砲機過熱當機，或在近戰貼臉前先打一發干擾對手精準度。',
+    defaultParams: () => ({}),
+    paramLabel: () => '致熱干擾'
+  },
+  FIRE_MORTAR: {
+    type: 'FIRE_MORTAR', name: '曲射迫擊砲', en: 'MORTAR', short: '迫擊砲',
+    cat: 'weapon', catLabel: '武裝攻擊', branch: false,
+    desc: '以高拋物線發射越牆迫擊砲彈（需副武掛載迫擊砲），無視高矮牆掩體並造成 60m 範圍轟炸！',
+    tip: '把「掩體視線 = 否」直接連到迫擊砲，就能站在高牆後方安全轟炸死角內的敵機！',
+    defaultParams: () => ({}),
+    paramLabel: () => '越牆曲射'
+  },
+  TOGGLE_SHIELD: {
+    type: 'TOGGLE_SHIELD', name: '能量護盾', en: 'AEGIS SHIELD', short: '能量盾',
+    cat: 'weapon', catLabel: '武裝攻擊', branch: false,
+    desc: '控制「神盾能量護盾」開關（需輔助模組裝備護盾）：展開時吸收 80% 傷害並持續消耗 EN。',
+    tip: '建議在「EN < 25%」時關閉護盾避免耗盡推進能量，遭遇彈道預警或正面對射時立即展開！',
+    defaultParams: () => ({ mode: 'on' }),
+    paramLabel: (p) => (p.mode === 'off' ? '關閉護盾' : '展開護盾')
+  },
+  ACTIVATE_ECM: {
+    type: 'ACTIVATE_ECM', name: 'ECM 干擾場', en: 'ECM JAMMER', short: 'ECM干擾',
+    cat: 'weapon', catLabel: '武裝攻擊', branch: false,
+    desc: '啟動「ECM 電子干擾莢艙」（需輔助模組裝備 ECM），4.5 秒內干擾來襲飛彈追蹤並降低敵方準度！',
+    tip: '在 3v3 團戰交鋒或被飛彈鎖定時立刻啟動，可保護自己大幅減傷並干擾整片區域的追蹤飛彈。',
+    defaultParams: () => ({}),
+    paramLabel: () => '干擾飛彈'
   },
   COOL_VENT: {
     type: 'COOL_VENT', name: '主動排熱', en: 'COOL VENT', short: '強制排熱',

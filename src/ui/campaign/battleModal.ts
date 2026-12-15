@@ -14,6 +14,7 @@ export class LiveBattleModal {
   private speed = 1;
   private lastTs = 0;
   private lastTick = -1;
+  private focusedMechId: string | null = null;
   private onComplete: ((res: BattleResult) => void) | null = null;
   private finishedResult: BattleResult | null = null;
 
@@ -30,12 +31,20 @@ export class LiveBattleModal {
     this.close();
     this.onComplete = onComplete;
     this.finishedResult = null;
+    this.focusedMechId = null;
     const arena = ARENA_CATALOG[encounter.arenaId] || ARENA_CATALOG.europa_depot;
     this.sim = new BattleSimulation(arena, encounter.playerUnits, encounter.enemyUnits, encounter.seed, {
       emitVfx: true
     });
     this.lastTick = -1;
     this.speed = 1;
+
+    let savedQ: 'high' | 'light' = 'high';
+    try {
+      if (window.localStorage.getItem('ch_remake_quality_v3') === 'light') savedQ = 'light';
+    } catch {
+      // Ignore
+    }
 
     this.host.classList.remove('ch-hidden');
     this.host.innerHTML = `
@@ -59,13 +68,16 @@ export class LiveBattleModal {
         </div>
 
         <div class="ch-row-between ch-xs ch-muted">
-          <div class="ch-tabs">
-            <button class="ch-btn ch-btn-sm bm-cam ch-btn-active" data-cam="3d-tactical">🎥 3D斜視</button>
-            <button class="ch-btn ch-btn-sm bm-cam" data-cam="3d-follow">🎯 3D追尾</button>
-            <button class="ch-btn ch-btn-sm bm-cam" data-cam="3d-cinematic">🎬 3D低角</button>
-            <button class="ch-btn ch-btn-sm bm-cam" data-cam="2d">📐 2D俯視</button>
+          <div class="ch-row" style="gap: 6px;">
+            <div class="ch-tabs">
+              <button class="ch-btn ch-btn-sm bm-cam ch-btn-active" data-cam="3d-tactical">🎥 3D斜視</button>
+              <button class="ch-btn ch-btn-sm bm-cam" data-cam="3d-follow">🎯 3D追尾</button>
+              <button class="ch-btn ch-btn-sm bm-cam" data-cam="3d-cinematic">🎬 3D低角</button>
+              <button class="ch-btn ch-btn-sm bm-cam" data-cam="2d">📐 2D俯視</button>
+            </div>
+            <button id="bmQuality" class="ch-btn ch-btn-sm">${savedQ === 'high' ? '✨ 高畫質' : '⚡ 輕量60FPS'}</button>
           </div>
-          <span>左鍵拖曳旋轉 3D 鏡頭 · 滾輪縮放</span>
+          <span>拖曳旋轉 3D 鏡頭 · 滾輪縮放 · 點擊機甲切換追尾</span>
         </div>
 
         <div class="ch-canvas-wrap">
@@ -87,7 +99,25 @@ export class LiveBattleModal {
       </div>
     `;
 
-    this.renderer = new BattleViewportRenderer(this.host.querySelector<HTMLCanvasElement>('#bmCanvas')!);
+    this.renderer = new BattleViewportRenderer(this.host.querySelector<HTMLCanvasElement>('#bmCanvas')!, {
+      onPickMech: (mechId) => {
+        this.focusedMechId = mechId;
+        this.syncFrame(true);
+      }
+    });
+    this.renderer.setQuality(savedQ);
+
+    this.host.querySelector('#bmQuality')!.addEventListener('click', (e) => {
+      if (!this.renderer) return;
+      const next = this.renderer.getQuality() === 'high' ? 'light' : 'high';
+      this.renderer.setQuality(next);
+      (e.target as HTMLButtonElement).textContent = next === 'high' ? '✨ 高畫質' : '⚡ 輕量60FPS';
+      try {
+        window.localStorage.setItem('ch_remake_quality_v3', next);
+      } catch {
+        // Ignore
+      }
+    });
 
     this.host.querySelectorAll<HTMLButtonElement>('.bm-cam').forEach((b) => {
       b.addEventListener('click', () => {
@@ -166,6 +196,9 @@ export class LiveBattleModal {
       this.lastTs = ts;
 
       const prevProjCount = this.sim.state.projectiles.length;
+      const prevBeams = this.sim.state.beams.length;
+      const prevSlashes = this.sim.state.slashes.length;
+      const prevShocks = this.sim.state.shockwaves.length;
       const prevAlive = this.sim.state.mechs.filter((m) => m.alive).length;
 
       const scaled = rawDt * this.speed;
@@ -176,10 +209,15 @@ export class LiveBattleModal {
         if (this.sim.state.winner) break;
       }
 
-      // Trigger subtle throttled Web Audio SFX on new shots or explosions
+      if (this.sim.state.beams.length > prevBeams) soundSynth.playShot('laser');
+      if (this.sim.state.slashes.length > prevSlashes) soundSynth.playShot('blade');
       if (this.sim.state.projectiles.length > prevProjCount) {
         const newest = this.sim.state.projectiles[this.sim.state.projectiles.length - 1];
         if (newest) soundSynth.playShot(newest.kind);
+      }
+      if (this.sim.state.shockwaves.length > prevShocks) {
+        const latestSw = this.sim.state.shockwaves[this.sim.state.shockwaves.length - 1];
+        if (latestSw?.colorKey === 'emp') soundSynth.playEcmPulse();
       }
       if (this.sim.state.mechs.filter((m) => m.alive).length < prevAlive) {
         soundSynth.playExplosion();
@@ -212,7 +250,11 @@ export class LiveBattleModal {
 
   private syncFrame(updateHud: boolean): void {
     if (!this.sim || !this.renderer) return;
+    const picked = this.focusedMechId
+      ? this.sim.state.mechs.find((m) => m.id === this.focusedMechId && m.alive) || null
+      : null;
     const lead =
+      picked ||
       this.sim.state.mechs.find((m) => m.team === 'player' && m.alive) ||
       this.sim.state.mechs.find((m) => m.team === 'player') ||
       null;

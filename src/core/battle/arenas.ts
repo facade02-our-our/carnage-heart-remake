@@ -4,6 +4,7 @@ export const ARENA_CATALOG: Record<string, ArenaDef> = {
   europa_icefield: {
     id: 'europa_icefield',
     name: '歐羅巴・冰原測試場',
+    biome: 'europa',
     width: 800,
     height: 500,
     obstacles: [
@@ -24,6 +25,7 @@ export const ARENA_CATALOG: Record<string, ArenaDef> = {
   europa_depot: {
     id: 'europa_depot',
     name: '歐羅巴・補給轉運站',
+    biome: 'europa',
     width: 800,
     height: 500,
     obstacles: [
@@ -45,6 +47,7 @@ export const ARENA_CATALOG: Record<string, ArenaDef> = {
   io_foundry: {
     id: 'io_foundry',
     name: '艾歐・火山重工熔爐',
+    biome: 'io',
     width: 800,
     height: 500,
     obstacles: [
@@ -68,6 +71,7 @@ export const ARENA_CATALOG: Record<string, ArenaDef> = {
   ganymede_citadel: {
     id: 'ganymede_citadel',
     name: '蓋尼米德・企業總部要塞',
+    biome: 'ganymede',
     width: 800,
     height: 500,
     obstacles: [

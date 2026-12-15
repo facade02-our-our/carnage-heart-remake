@@ -25,6 +25,11 @@ type MainTab = 'campaign' | 'garage' | 'lab' | 'tutorial';
 
 export function mountApp(root: HTMLElement): void {
   let campaign: CampaignState = loadCampaignState();
+  // Non-destructive migration: ensure new v3.0 built-in presets are available in existing saves
+  for (const pid of ['sniper_aegis', 'blade_assassin', 'mortar_ewar'] as PresetId[]) {
+    const built = buildPresetProgram(pid);
+    if (!campaign.programs[built.id]) campaign.programs[built.id] = built;
+  }
   // Merge any user-saved standalone programs into campaign's program library
   const userSaved = loadSavedPrograms();
   for (const p of Object.values(userSaved)) {
@@ -41,10 +46,10 @@ export function mountApp(root: HTMLElement): void {
         <div>
           <div class="ch-row" style="gap: 8px;">
             <h1 class="ch-h1">CARNAGE HEART 繁體中文復刻版</h1>
-            <span class="ch-badge ch-mono">v2.0 · 3D立體對戰＋木星大戰略</span>
+            <span class="ch-badge ch-mono">v3.0 · 3D換裝進化＋36晶片＋特裝模組</span>
           </div>
           <p class="ch-xs ch-muted" style="margin: 2px 0 0;">
-            低多邊形 3D 機甲對戰 · 28 晶片＋SVG 動態訊號連線＋區塊註解 · 木星 15 據點大戰略（低配 Windows 60 FPS）
+            3D 裝備即時換裝＆木星衛星地貌 · 36 顆繁中晶片（護盾／ECM／雷射／光束刃／EMP／迫擊砲）· 低配 Windows 60 FPS
           </p>
         </div>
 
@@ -81,6 +86,9 @@ export function mountApp(root: HTMLElement): void {
               <option value="standard_kiter">標準 10×8+副A：副程式避險風箏</option>
               <option value="shotgun_rusher">標準 10×8+副A：越障跳躍散彈機</option>
               <option value="heavy_artillery">標準 10×8+副A：電漿飛彈重砲陣</option>
+              <option value="sniper_aegis">★ v3.0 狙擊神盾：雷射點殺＋護盾管理</option>
+              <option value="blade_assassin">★ v3.0 光束刺客：ECM干擾＋貼身斬擊</option>
+              <option value="mortar_ewar">★ v3.0 曲射電戰：越牆迫擊砲＋ECM壓制</option>
               <option value="advanced_squad_ace">高階 12×10+雙副：3v3 旗艦集火 AI</option>
               <option value="__empty__">清空為空白標準盤</option>
             </select>
@@ -167,8 +175,10 @@ export function mountApp(root: HTMLElement): void {
   arenaCtrl = new ArenaPanelController(root.querySelector('#arenaMount')!, {
     getPlayerProgram: () => editorCtrl.getProgram(),
     getSelectedCell: () => editorCtrl.getSelectedCell(),
-    onTraceUpdated: (trace) => editorCtrl.updateLiveTrace(trace)
+    onTraceUpdated: (trace) => editorCtrl.updateLiveTrace(trace),
+    onHardwareChanged: (hw) => editorCtrl.setHardwareContext(hw)
   });
+  editorCtrl.setHardwareContext(arenaCtrl.getHardwareContext());
 
   // Program dropdown (lists all campaign + saved programs)
   const savedSelect = root.querySelector<HTMLSelectElement>('#topSaved')!;
@@ -274,6 +284,7 @@ export function mountApp(root: HTMLElement): void {
       // Ignore restricted storage
     }
     arenaCtrl.invalidateThemeAndRedraw();
+    garageCtrl?.invalidateTheme();
   };
   try {
     const savedTheme = window.localStorage.getItem('ch_remake_theme_v2');
@@ -289,7 +300,7 @@ export function mountApp(root: HTMLElement): void {
     applyTheme(themeSel.value);
   });
 
-  // Preset loader
+  // Preset loader (auto-equips matching showcase hardware for v3.0 specialty builds!)
   const presetSelect = root.querySelector<HTMLSelectElement>('#topPreset')!;
   presetSelect.addEventListener('change', () => {
     const v = presetSelect.value;
@@ -299,7 +310,15 @@ export function mountApp(root: HTMLElement): void {
         ? createEmptyProgram(`user_${Date.now()}`, '自訂晶片程式', 'standard')
         : buildPresetProgram(v as PresetId);
     editorCtrl.setProgram(prog, true);
-    arenaCtrl.resetSimulation();
+    if (v === 'sniper_aegis') {
+      arenaCtrl.applyLoadout({ chassisId: 'quad', primaryWeapon: 'laser', secondaryWeapon: 'emp', auxModule: 'shield', armorType: 'standard' });
+    } else if (v === 'blade_assassin') {
+      arenaCtrl.applyLoadout({ chassisId: 'light', primaryWeapon: 'blade', secondaryWeapon: 'emp', auxModule: 'ecm', armorType: 'composite' });
+    } else if (v === 'mortar_ewar') {
+      arenaCtrl.applyLoadout({ chassisId: 'quad', primaryWeapon: 'plasma', secondaryWeapon: 'mortar', auxModule: 'ecm', armorType: 'reactive' });
+    } else {
+      arenaCtrl.resetSimulation();
+    }
     presetSelect.value = '';
   });
 

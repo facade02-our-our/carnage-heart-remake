@@ -1,5 +1,5 @@
 import { ALL_CHIP_TYPES, CHIP_CATALOG, DIRS } from '../../core/chips/catalog.ts';
-import { lintChipProgram } from '../../core/chips/linter.ts';
+import { lintChipProgram, type LintHardwareContext } from '../../core/chips/linter.ts';
 import { createEmptyGrid } from '../../core/chips/presets.ts';
 import {
   CPU_SPECS,
@@ -33,14 +33,22 @@ export class ChipEditorController {
   private redoStack: ChipProgram[] = [];
   private latestTrace: TraceStep[] = [];
   private issues: LintIssue[] = [];
+  private hardwareContext?: LintHardwareContext;
 
   constructor(root: HTMLElement, initialProgram: ChipProgram, cb: ChipEditorCallbacks) {
     this.root = root;
     this.program = cloneProgram(initialProgram);
     this.cb = cb;
-    this.issues = lintChipProgram(this.program);
+    this.issues = lintChipProgram(this.program, this.hardwareContext);
     this.mountSkeleton();
     this.renderAll();
+  }
+
+  public setHardwareContext(hw: LintHardwareContext): void {
+    this.hardwareContext = hw;
+    this.issues = lintChipProgram(this.program, this.hardwareContext);
+    this.renderGrid();
+    this.renderLintBar();
   }
 
   public getProgram(): ChipProgram {
@@ -63,7 +71,7 @@ export class ChipEditorController {
     if (this.activeBoard === 'subA' && spec.subCount < 1) this.activeBoard = 'main';
     if (this.activeBoard === 'subB' && spec.subCount < 2) this.activeBoard = 'main';
     this.clampSelection();
-    this.issues = lintChipProgram(this.program);
+    this.issues = lintChipProgram(this.program, this.hardwareContext);
     this.renderAll();
     this.cb.onSelectionChange(this.getSelectedCell());
   }
@@ -132,7 +140,7 @@ export class ChipEditorController {
 
   private notifyMutation(notifyParent = true): void {
     this.program.updatedAt = Date.now();
-    this.issues = lintChipProgram(this.program);
+    this.issues = lintChipProgram(this.program, this.hardwareContext);
     this.renderAll();
     if (notifyParent) this.cb.onProgramChange(this.program);
     this.cb.onSelectionChange(this.getSelectedCell());
@@ -253,12 +261,12 @@ export class ChipEditorController {
 
       <div class="ch-card ch-stack">
         <div class="ch-row-between">
-          <strong class="ch-xs">晶片元件庫（全 28 顆繁體中文晶片 · 點擊放入或拖曳至棋盤）</strong>
+          <strong class="ch-xs">晶片元件庫（全 36 顆繁體中文晶片 · 點擊放入或拖曳至棋盤）</strong>
           <div id="edPaletteTabs" class="ch-tabs">
-            <button class="ch-btn ch-btn-sm ch-btn-active" data-cat="all">全部 (27)</button>
+            <button class="ch-btn ch-btn-sm ch-btn-active" data-cat="all">全部 (35)</button>
             <button class="ch-btn ch-btn-sm" data-cat="sensor">偵測判斷</button>
             <button class="ch-btn ch-btn-sm" data-cat="move">移動控制</button>
-            <button class="ch-btn ch-btn-sm" data-cat="weapon">武裝攻擊</button>
+            <button class="ch-btn ch-btn-sm" data-cat="weapon">武裝與模組</button>
             <button class="ch-btn ch-btn-sm" data-cat="control">流程記憶</button>
           </div>
         </div>
@@ -865,13 +873,25 @@ export class ChipEditorController {
         addRange('預警半徑', 'range', 60, 220, 10, 'm');
         break;
       case 'SELF_STAT':
-        addSelect('狀態項', 'stat', [['heat', '熱量 Heat%'], ['hp', '裝甲 HP%'], ['en', '能源 EN%'], ['missiles', '飛彈餘彈']]);
+        addSelect('狀態項', 'stat', [
+          ['heat', '熱量 Heat%'],
+          ['hp', '裝甲 HP%'],
+          ['en', '能源 EN%'],
+          ['shield', '護盾 Shield%'],
+          ['missiles', '副武餘彈']
+        ]);
         addSelect('條件', 'op', [['gt', '大於 (>)'], ['lt', '小於 (<)']]);
         addRange('門檻', 'val', 0, 95, 5, '');
         break;
       case 'ENEMY_STAT':
-        addSelect('敵方狀態', 'check', [['hp_lt', '裝甲小於 (%)'], ['hp_gt', '裝甲大於 (%)'], ['overheated', '處於過熱中']]);
-        if (p.check !== 'overheated') addRange('門檻', 'val', 10, 90, 5, '%');
+        addSelect('敵方狀態', 'check', [
+          ['hp_lt', '裝甲小於 (%)'],
+          ['hp_gt', '裝甲大於 (%)'],
+          ['overheated', '處於過熱中'],
+          ['shield_on', '展開能量護盾中'],
+          ['jammed', '遭 EMP 干擾中']
+        ]);
+        if (p.check === 'hp_lt' || p.check === 'hp_gt') addRange('門檻', 'val', 10, 90, 5, '%');
         break;
       case 'SCAN_ALLY':
         addSelect('距離比較', 'op', [['lt', '隊友過近 (<)'], ['gt', '隊友過遠 (>)']]);
@@ -881,6 +901,24 @@ export class ChipEditorController {
         addSelect('小隊狀態', 'check', [['alive_lt', '存活友機小於'], ['min_hp_lt', '友機最低血量小於 (%)']]);
         if (p.check === 'min_hp_lt') addRange('血量', 'val', 15, 80, 5, '%');
         else addRange('機數', 'val', 2, 3, 1, '機');
+        break;
+      case 'SCAN_COVER':
+        addRange('掩體偵測半徑', 'range', 60, 240, 10, 'm');
+        break;
+      case 'SCAN_STATUS':
+        addSelect('檢查狀態', 'check', [
+          ['self_ecm_ready', '自身 ECM 已就緒'],
+          ['self_shield_on', '自身護盾展開中'],
+          ['enemy_shield_on', '敵機護盾展開中'],
+          ['enemy_jammed', '敵機遭 EMP 干擾'],
+          ['self_emp', '自身遭 EMP 干擾']
+        ]);
+        break;
+      case 'TOGGLE_SHIELD':
+        addSelect('護盾控制', 'mode', [
+          ['on', '展開能量護盾（吸收 80% 傷害）'],
+          ['off', '關閉護盾（回復盾值與節省 EN）']
+        ]);
         break;
       case 'MOVE_FWD':
         addSelect('方向', 'dir', [['fwd', '直線前進'], ['back', '倒退拉距']]);

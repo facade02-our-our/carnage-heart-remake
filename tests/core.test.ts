@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ARENA_CATALOG } from '../src/core/battle/arenas.ts';
-import { CHASSIS_CATALOG, calculateModelCost } from '../src/core/battle/chassis.ts';
+import {
+  ARMOR_TYPES,
+  AUX_MODULES,
+  CHASSIS_CATALOG,
+  PRIMARY_WEAPONS,
+  SECONDARY_WEAPONS,
+  calculateModelCost,
+  computeEffectiveChassisStats
+} from '../src/core/battle/chassis.ts';
 import {
   BattleSimulation,
   FIXED_PHYSICS_DT,
@@ -31,9 +39,9 @@ import { SeededRandom } from '../src/core/prng.ts';
 import { TUTORIAL_LESSONS } from '../src/core/tutorial/lessons.ts';
 import { convertProgramCpuTier } from '../src/ui/storage.ts';
 
-describe('Carnage Heart Core Engine (M1-M2)', () => {
-  it('defines all 28 planned chips with Traditional Chinese metadata', () => {
-    assert.equal(ALL_CHIP_TYPES.length, 28);
+describe('Carnage Heart Core Engine (M1-v3.0)', () => {
+  it('defines all 36 chips with Traditional Chinese metadata', () => {
+    assert.equal(ALL_CHIP_TYPES.length, 36);
     for (const type of ALL_CHIP_TYPES) {
       const def = CHIP_CATALOG[type];
       assert.ok(def.name.length > 0);
@@ -43,13 +51,16 @@ describe('Carnage Heart Core Engine (M1-M2)', () => {
     }
   });
 
-  it('passes static AI linter with zero errors or warnings on all built-in presets', () => {
+  it('passes static AI linter with zero errors or warnings on all 8 built-in presets', () => {
     const presets: PresetId[] = [
       'basic_tracker',
       'standard_kiter',
       'advanced_squad_ace',
       'shotgun_rusher',
-      'heavy_artillery'
+      'heavy_artillery',
+      'sniper_aegis',
+      'blade_assassin',
+      'mortar_ewar'
     ];
     for (const id of presets) {
       const issues = lintChipProgram(buildPresetProgram(id));
@@ -57,7 +68,7 @@ describe('Carnage Heart Core Engine (M1-M2)', () => {
     }
   });
 
-  it('static linter detects broken arrows, unreachable chips, invalid subroutines, and loops', () => {
+  it('static linter detects broken arrows, unreachable chips, invalid subroutines, loops, and hardware mismatches', () => {
     const prog = createEmptyProgram('lint_test', 'Test', 'basic');
     prog.mainGrid[0][0] = cellSpec('START', {}, { o: 'R' });
     prog.mainGrid[0][1] = cellSpec('CALL_SUB', { sub: 'subA' }, { o: 'U' });
@@ -75,6 +86,23 @@ describe('Carnage Heart Core Engine (M1-M2)', () => {
     loopProg.mainGrid[1][2] = cellSpec('WIRE', {}, { o: 'U' });
     loopProg.mainGrid[0][2] = cellSpec('WIRE', {}, { o: 'L' });
     assert.ok(lintChipProgram(loopProg).some((i) => i.code === 'POTENTIAL_LOOP'));
+
+    // Hardware mismatch detection for v3.0 modules & weapons
+    const sniperProg = buildPresetProgram('sniper_aegis');
+    const badHw = lintChipProgram(sniperProg, {
+      chassisId: 'quad',
+      primaryWeapon: 'laser',
+      secondaryWeapon: 'none',
+      auxModule: 'none'
+    });
+    assert.ok(badHw.some((i) => i.code === 'HARDWARE_MISMATCH'));
+    const goodHw = lintChipProgram(sniperProg, {
+      chassisId: 'quad',
+      primaryWeapon: 'laser',
+      secondaryWeapon: 'emp',
+      auxModule: 'shield'
+    });
+    assert.deepEqual(goodHw, []);
   });
 
   it('executes subroutines (subA/subB) and memory flags (F1-F4) accurately in VM', () => {
@@ -98,10 +126,26 @@ describe('Carnage Heart Core Engine (M1-M2)', () => {
     assert.ok(sim.state.mechs[0].lastTrace.some((t) => t.board === 'subA'));
   });
 
-  it('computes chassis + weapon + CPU cost accurately and preserves chips across CPU tier changes', () => {
+  it('computes chassis + weapon + aux + armor + CPU cost accurately and preserves chips across CPU tier changes', () => {
     assert.equal(Object.keys(CHASSIS_CATALOG).length, 5);
+    assert.equal(Object.keys(PRIMARY_WEAPONS).length, 5);
+    assert.equal(Object.keys(SECONDARY_WEAPONS).length, 5);
+    assert.equal(Object.keys(AUX_MODULES).length, 5);
+    assert.equal(Object.keys(ARMOR_TYPES).length, 3);
+
+    // Backward-compatible 4-arg calls
     assert.equal(calculateModelCost('light', 'mg', 'none', 'basic').buildCost, 800);
     assert.equal(calculateModelCost('heavy', 'plasma', 'heavy_missile', 'advanced').buildCost, 3160);
+    // Extended 6-arg calls with aux module & armor
+    assert.equal(calculateModelCost('quad', 'laser', 'emp', 'standard', 'shield', 'reactive').buildCost, 3040);
+
+    const effOverdrive = computeEffectiveChassisStats('light', 'overdrive', 'composite');
+    assert.ok(effOverdrive.speed > CHASSIS_CATALOG.light.speed);
+    assert.ok(effOverdrive.enMax > CHASSIS_CATALOG.light.enMax);
+
+    const effShield = computeEffectiveChassisStats('heavy', 'shield', 'reactive');
+    assert.ok(effShield.hp > CHASSIS_CATALOG.heavy.hp);
+    assert.equal(effShield.shieldMax, 185);
 
     const basic = buildPresetProgram('basic_tracker');
     const up = convertProgramCpuTier(basic, 'advanced');
@@ -140,6 +184,104 @@ describe('Carnage Heart Core Engine (M1-M2)', () => {
     );
     for (let i = 0; i < 12; i++) sim.step(FIXED_PHYSICS_DT);
     assert.ok(sim.state.mechs[0].jumpTimer > 0);
+  });
+
+  it('verifies v3.0 combat mechanics: Sniper Laser, Beam Blade vs Energy Shield, EMP heat spike, ECM jammer, and Mortar over walls', () => {
+    // 1. Sniper Laser instant beam vs Aegis Energy Shield
+    const laserProg = createEmptyProgram('l_prog', 'Laser', 'basic');
+    laserProg.mainGrid[0][0] = cellSpec('START', {}, { o: 'R' });
+    laserProg.mainGrid[0][1] = cellSpec('TURN', { mode: 'aim' }, { o: 'R' });
+    laserProg.mainGrid[0][2] = cellSpec('FIRE_LASER', {}, { o: 'NONE' });
+
+    const shieldProg = createEmptyProgram('s_prog', 'Shield', 'basic');
+    shieldProg.mainGrid[0][0] = cellSpec('START', {}, { o: 'R' });
+    shieldProg.mainGrid[0][1] = cellSpec('TOGGLE_SHIELD', { mode: 'on' }, { o: 'NONE' });
+
+    const simLaser = new BattleSimulation(
+      ARENA_CATALOG.europa_icefield,
+      [{ id: 'p1', name: 'Sniper', team: 'player', chassisId: 'quad', primaryWeapon: 'laser', secondaryWeapon: 'none', program: laserProg }],
+      [{ id: 'e1', name: 'Tank', team: 'enemy', chassisId: 'heavy', primaryWeapon: 'mg', secondaryWeapon: 'none', auxModule: 'shield', program: shieldProg }],
+      101,
+      { emitVfx: true }
+    );
+    // Move target within 540m range
+    simLaser.state.mechs[1].x = 420;
+    simLaser.state.mechs[1].y = 250;
+    for (let i = 0; i < 12; i++) simLaser.step(FIXED_PHYSICS_DT);
+    const tank = simLaser.state.mechs[1];
+    assert.equal(tank.shieldActive, true);
+    assert.ok(tank.shield < tank.shieldMax, 'Energy shield should absorb laser damage');
+    assert.ok(tank.hp < tank.maxHp, '20% damage should penetrate shield');
+    assert.ok(simLaser.state.beams.length > 0, 'Laser beam VFX should be emitted');
+
+    // 2. Beam Blade close-range slash + ECM activation
+    const bladeProg = createEmptyProgram('b_prog', 'Blade', 'basic');
+    bladeProg.mainGrid[0][0] = cellSpec('START', {}, { o: 'R' });
+    bladeProg.mainGrid[0][1] = cellSpec('ACTIVATE_ECM', {}, { o: 'R' });
+    bladeProg.mainGrid[0][2] = cellSpec('MELEE_SLASH', {}, { o: 'NONE' });
+
+    const simBlade = new BattleSimulation(
+      ARENA_CATALOG.europa_icefield,
+      [{ id: 'p1', name: 'Blade', team: 'player', chassisId: 'light', primaryWeapon: 'blade', secondaryWeapon: 'none', auxModule: 'ecm', program: bladeProg }],
+      [{ id: 'e1', name: 'Dummy', team: 'enemy', chassisId: 'balanced', primaryWeapon: 'mg', secondaryWeapon: 'none', auxModule: 'shield', program: shieldProg }],
+      202,
+      { emitVfx: true }
+    );
+    simBlade.state.mechs[1].x = simBlade.state.mechs[0].x + 55;
+    simBlade.state.mechs[1].y = simBlade.state.mechs[0].y;
+    for (let i = 0; i < 12; i++) simBlade.step(FIXED_PHYSICS_DT);
+    assert.ok(simBlade.state.mechs[0].ecmTimer > 0, 'ECM jammer should activate');
+    assert.ok(simBlade.state.slashes.length > 0, 'Beam Blade slash VFX should be emitted');
+    assert.ok(simBlade.state.mechs[1].shield < 100, 'Beam Blade should heavily shred shields (1.85x)');
+
+    // 3. EMP Pulse heat spike & Artillery Mortar firing over high wall!
+    const empMortarProg = createEmptyProgram('em_prog', 'EMP', 'basic');
+    empMortarProg.mainGrid[0][0] = cellSpec('START', {}, { o: 'R' });
+    empMortarProg.mainGrid[0][1] = cellSpec('FIRE_EMP', {}, { o: 'NONE' });
+
+    const simEmp = new BattleSimulation(
+      ARENA_CATALOG.europa_icefield,
+      [{ id: 'p1', name: 'EMP', team: 'player', chassisId: 'balanced', primaryWeapon: 'mg', secondaryWeapon: 'emp', program: empMortarProg }],
+      [{ id: 'e1', name: 'Target', team: 'enemy', chassisId: 'heavy', primaryWeapon: 'mg', secondaryWeapon: 'none', program: createEmptyProgram('d', 'D', 'basic') }],
+      303
+    );
+    simEmp.state.mechs[1].x = 260;
+    simEmp.state.mechs[1].y = 250;
+    for (let i = 0; i < 60; i++) simEmp.step(FIXED_PHYSICS_DT);
+    assert.ok(simEmp.state.mechs[1].heat > 20 || simEmp.state.mechs[1].empDebuffTimer > 0, 'EMP should spike enemy heat & debuff');
+
+    // Mortar over high center wall in ganymede_citadel
+    const mortarProg = createEmptyProgram('mo_prog', 'Mortar', 'basic');
+    mortarProg.mainGrid[0][0] = cellSpec('START', {}, { o: 'R' });
+    mortarProg.mainGrid[0][1] = cellSpec('FIRE_MORTAR', {}, { o: 'NONE' });
+    const simMortar = new BattleSimulation(
+      ARENA_CATALOG.ganymede_citadel,
+      [{ id: 'p1', name: 'Artillery', team: 'player', chassisId: 'quad', primaryWeapon: 'plasma', secondaryWeapon: 'mortar', program: mortarProg }],
+      [{ id: 'e1', name: 'WallHider', team: 'enemy', chassisId: 'balanced', primaryWeapon: 'mg', secondaryWeapon: 'none', program: createEmptyProgram('d', 'D', 'basic') }],
+      404
+    );
+    simMortar.state.mechs[0].x = 300;
+    simMortar.state.mechs[0].y = 250;
+    simMortar.state.mechs[1].x = 490;
+    simMortar.state.mechs[1].y = 250; // High wall at x=380..420 sits directly between them!
+    for (let i = 0; i < 90; i++) simMortar.step(FIXED_PHYSICS_DT);
+    assert.ok(simMortar.state.mechs[1].hp < simMortar.state.mechs[1].maxHp, 'Mortar must arc over high wall and splash target');
+
+    // 4. Deterministic 3v3 v3.0 showcase battle
+    const v3Team: MechSpawnConfig[] = [
+      { id: 'p1', name: 'Sniper', team: 'player', chassisId: 'quad', primaryWeapon: 'laser', secondaryWeapon: 'emp', auxModule: 'shield', program: buildPresetProgram('sniper_aegis') },
+      { id: 'p2', name: 'Blade', team: 'player', chassisId: 'light', primaryWeapon: 'blade', secondaryWeapon: 'emp', auxModule: 'ecm', armorType: 'composite', program: buildPresetProgram('blade_assassin') },
+      { id: 'p3', name: 'Mortar', team: 'player', chassisId: 'heavy', primaryWeapon: 'plasma', secondaryWeapon: 'mortar', auxModule: 'cooler', armorType: 'reactive', program: buildPresetProgram('mortar_ewar') }
+    ];
+    const enemyPatrol: MechSpawnConfig[] = [
+      { id: 'e1', name: 'E1', team: 'enemy', chassisId: 'light', primaryWeapon: 'mg', secondaryWeapon: 'missile', program: buildPresetProgram('basic_tracker') },
+      { id: 'e2', name: 'E2', team: 'enemy', chassisId: 'balanced', primaryWeapon: 'mg', secondaryWeapon: 'missile', program: buildPresetProgram('basic_tracker') },
+      { id: 'e3', name: 'E3', team: 'enemy', chassisId: 'light', primaryWeapon: 'mg', secondaryWeapon: 'none', program: buildPresetProgram('basic_tracker') }
+    ];
+    const rA = autoResolveBattle(ARENA_CATALOG.ganymede_citadel, v3Team, enemyPatrol, 7777);
+    const rB = autoResolveBattle(ARENA_CATALOG.ganymede_citadel, v3Team, enemyPatrol, 7777);
+    assert.deepEqual(rA, rB);
+    assert.equal(rA.winner, 'player');
   });
 });
 

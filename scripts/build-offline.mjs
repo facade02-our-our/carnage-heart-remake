@@ -59,8 +59,8 @@ const html = `<!doctype html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="《Carnage Heart》繁體中文輕量 2D 復刻版 — 單檔離線版" />
-  <title>Carnage Heart 繁體中文復刻版（離線單檔版）</title>
+  <meta name="description" content="《Carnage Heart》繁體中文 3D 復刻版 v3.0 — 零依賴單檔離線版" />
+  <title>Carnage Heart 繁體中文 3D 復刻版 v3.0（離線單檔版）</title>
   <style>
 ${css}
   </style>

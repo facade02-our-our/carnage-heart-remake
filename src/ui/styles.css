@@ -847,3 +847,25 @@ body {
 .ch-zone-pill.color-green { border-color: var(--success, #22c55e); }
 .ch-zone-pill.color-amber { border-color: var(--warning, #f59e0b); }
 .ch-zone-pill.color-red { border-color: var(--error, #ef4444); }
+
+/* v3.0 Garage Interactive 3D Preview Turntable */
+.ch-garage-preview-wrap {
+  position: relative;
+  width: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border, #293548);
+  background: var(--content, #0f1620);
+}
+
+.ch-garage-preview-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 360 / 230;
+  cursor: grab;
+}
+
+.ch-garage-preview-canvas:active {
+  cursor: grabbing;
+}

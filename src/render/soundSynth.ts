@@ -39,8 +39,8 @@ class TacticalSoundSynth {
     return true;
   }
 
-  public playShot(kind: 'mg' | 'shotgun' | 'plasma' | 'missile'): void {
-    const gap = kind === 'mg' ? 75 : 130;
+  public playShot(kind: 'mg' | 'shotgun' | 'plasma' | 'missile' | 'laser' | 'blade' | 'emp' | 'mortar'): void {
+    const gap = kind === 'mg' ? 75 : 120;
     if (!this.canPlay(`shot_${kind}`, gap)) return;
     const ctx = this.getCtx();
     if (!ctx) return;
@@ -75,6 +75,38 @@ class TacticalSoundSynth {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
       osc.start(now);
       osc.stop(now + 0.2);
+    } else if (kind === 'laser') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1480, now);
+      osc.frequency.exponentialRampToValueAtTime(280, now + 0.19);
+      gain.gain.setValueAtTime(0.065, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.start(now);
+      osc.stop(now + 0.21);
+    } else if (kind === 'blade') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(640, now);
+      osc.frequency.exponentialRampToValueAtTime(190, now + 0.14);
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    } else if (kind === 'emp') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(920, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.22);
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    } else if (kind === 'mortar') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(150, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.24);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now);
+      osc.stop(now + 0.26);
     } else {
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(280, now);
@@ -84,6 +116,24 @@ class TacticalSoundSynth {
       osc.start(now);
       osc.stop(now + 0.165);
     }
+  }
+
+  public playEcmPulse(): void {
+    if (!this.canPlay('ecm', 260)) return;
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(860, now + 0.18);
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.21);
   }
 
   public playExplosion(): void {

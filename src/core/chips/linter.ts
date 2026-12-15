@@ -1,18 +1,31 @@
+import { CHASSIS_CATALOG } from '../battle/chassis.ts';
 import {
   CPU_SPECS,
+  type AuxModuleId,
   type BoardId,
+  type ChassisId,
   type ChipGrid,
   type ChipProgram,
   type Dir,
-  type LintIssue
+  type LintIssue,
+  type PrimaryWeaponId,
+  type SecondaryWeaponId
 } from '../types.ts';
 import { CHIP_CATALOG, DIRS } from './catalog.ts';
+
+export interface LintHardwareContext {
+  chassisId?: ChassisId;
+  primaryWeapon?: PrimaryWeaponId;
+  secondaryWeapon?: SecondaryWeaponId;
+  auxModule?: AuxModuleId;
+}
 
 function lintSingleBoard(
   board: BoardId,
   grid: ChipGrid,
   program: ChipProgram,
-  issues: LintIssue[]
+  issues: LintIssue[],
+  hardware?: LintHardwareContext
 ): void {
   const h = grid.length;
   const w = h > 0 ? grid[0].length : 0;
@@ -43,6 +56,70 @@ function lintSingleBoard(
     const cell = grid[y][x];
     if (!cell) continue;
     const def = CHIP_CATALOG[cell.type];
+
+    // Check optional hardware compatibility warnings
+    if (hardware) {
+      if (cell.type === 'JUMP_JET' && hardware.chassisId && !CHASSIS_CATALOG[hardware.chassisId].canJump) {
+        issues.push({
+          severity: 'warning',
+          board,
+          x,
+          y,
+          code: 'HARDWARE_MISMATCH',
+          message: `${boardName} (${x},${y})「跳躍推進」僅限雙足底盤使用，目前「${CHASSIS_CATALOG[hardware.chassisId].shortName}」無法跳躍。`
+        });
+      } else if (cell.type === 'TOGGLE_SHIELD' && hardware.auxModule && hardware.auxModule !== 'shield') {
+        issues.push({
+          severity: 'warning',
+          board,
+          x,
+          y,
+          code: 'HARDWARE_MISMATCH',
+          message: `${boardName} (${x},${y})「能量護盾」需在輔助模組裝備「神盾能量護盾」才會生效。`
+        });
+      } else if (cell.type === 'ACTIVATE_ECM' && hardware.auxModule && hardware.auxModule !== 'ecm') {
+        issues.push({
+          severity: 'warning',
+          board,
+          x,
+          y,
+          code: 'HARDWARE_MISMATCH',
+          message: `${boardName} (${x},${y})「ECM 干擾場」需在輔助模組裝備「ECM 電子干擾莢艙」才會生效。`
+        });
+      } else if (cell.type === 'FIRE_EMP' && hardware.secondaryWeapon && hardware.secondaryWeapon !== 'emp') {
+        issues.push({
+          severity: 'warning',
+          board,
+          x,
+          y,
+          code: 'HARDWARE_MISMATCH',
+          message: `${boardName} (${x},${y})「EMP 干擾彈」需副武裝掛載「EMP 電磁干擾彈」才可發射。`
+        });
+      } else if (cell.type === 'FIRE_MORTAR' && hardware.secondaryWeapon && hardware.secondaryWeapon !== 'mortar') {
+        issues.push({
+          severity: 'warning',
+          board,
+          x,
+          y,
+          code: 'HARDWARE_MISMATCH',
+          message: `${boardName} (${x},${y})「曲射迫擊砲」需副武裝掛載「曲射迫擊砲」才可發射。`
+        });
+      } else if (
+        cell.type === 'FIRE_MISSILE' &&
+        hardware.secondaryWeapon &&
+        hardware.secondaryWeapon !== 'missile' &&
+        hardware.secondaryWeapon !== 'heavy_missile'
+      ) {
+        issues.push({
+          severity: 'warning',
+          board,
+          x,
+          y,
+          code: 'HARDWARE_MISMATCH',
+          message: `${boardName} (${x},${y})「追蹤飛彈」需副武裝掛載飛彈莢艙才可發射。`
+        });
+      }
+    }
 
     // Check invalid subroutine call against CPU tier
     if (cell.type === 'CALL_SUB') {
@@ -161,16 +238,16 @@ function lintSingleBoard(
   }
 }
 
-export function lintChipProgram(program: ChipProgram): LintIssue[] {
+export function lintChipProgram(program: ChipProgram, hardware?: LintHardwareContext): LintIssue[] {
   const issues: LintIssue[] = [];
   const spec = CPU_SPECS[program.cpuTier];
 
-  lintSingleBoard('main', program.mainGrid, program, issues);
+  lintSingleBoard('main', program.mainGrid, program, issues, hardware);
   if (spec.subCount >= 1 && program.subA) {
-    lintSingleBoard('subA', program.subA, program, issues);
+    lintSingleBoard('subA', program.subA, program, issues, hardware);
   }
   if (spec.subCount >= 2 && program.subB) {
-    lintSingleBoard('subB', program.subB, program, issues);
+    lintSingleBoard('subB', program.subB, program, issues, hardware);
   }
   return issues;
 }

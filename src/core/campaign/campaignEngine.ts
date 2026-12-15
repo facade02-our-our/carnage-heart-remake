@@ -59,13 +59,19 @@ export function createNewCampaign(): CampaignState {
   const progRusher = buildPresetProgram('shotgun_rusher');
   const progHeavy = buildPresetProgram('heavy_artillery');
   const progAce = buildPresetProgram('advanced_squad_ace');
+  const progSniper = buildPresetProgram('sniper_aegis');
+  const progBlade = buildPresetProgram('blade_assassin');
+  const progMortar = buildPresetProgram('mortar_ewar');
 
   const programs: Record<string, ChipProgram> = {
     [progBasic.id]: progBasic,
     [progKiter.id]: progKiter,
     [progRusher.id]: progRusher,
     [progHeavy.id]: progHeavy,
-    [progAce.id]: progAce
+    [progAce.id]: progAce,
+    [progSniper.id]: progSniper,
+    [progBlade.id]: progBlade,
+    [progMortar.id]: progMortar
   };
 
   const mLight = createModelBlueprint(
@@ -102,7 +108,9 @@ export function createNewCampaign(): CampaignState {
     'plasma',
     'missile',
     'standard',
-    progHeavy.id
+    progHeavy.id,
+    'cooler',
+    'reactive'
   );
   const mAce = createModelBlueprint(
     'model_ace_flagship',
@@ -111,7 +119,31 @@ export function createNewCampaign(): CampaignState {
     'mg',
     'heavy_missile',
     'advanced',
-    progAce.id
+    progAce.id,
+    'shield',
+    'standard'
+  );
+  const mSniper = createModelBlueprint(
+    'model_sniper_aegis',
+    '神盾狙擊型',
+    'quad',
+    'laser',
+    'emp',
+    'standard',
+    progSniper.id,
+    'shield',
+    'standard'
+  );
+  const mBlade = createModelBlueprint(
+    'model_blade_assassin',
+    '影隼光束刺客',
+    'light',
+    'blade',
+    'emp',
+    'standard',
+    progBlade.id,
+    'ecm',
+    'composite'
   );
 
   const models: Record<string, OkeModelBlueprint> = {
@@ -119,7 +151,9 @@ export function createNewCampaign(): CampaignState {
     [mVanguard.id]: mVanguard,
     [mHover.id]: mHover,
     [mQuad.id]: mQuad,
-    [mAce.id]: mAce
+    [mAce.id]: mAce,
+    [mSniper.id]: mSniper,
+    [mBlade.id]: mBlade
   };
 
   const nodes: Record<string, NodeRuntimeState> = {};
@@ -268,6 +302,8 @@ export function buildEncounterForAttack(
       chassisId: model.chassisId,
       primaryWeapon: model.primaryWeapon,
       secondaryWeapon: model.secondaryWeapon,
+      auxModule: model.auxModule ?? 'none',
+      armorType: model.armorType ?? 'standard',
       program: prog,
       hpRatio: u.hpRatio
     });
