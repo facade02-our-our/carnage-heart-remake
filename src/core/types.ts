@@ -96,6 +96,17 @@ export type ChipGrid = (ChipCell | null)[][];
 
 export type BoardId = 'main' | 'subA' | 'subB';
 
+export interface BoardAnnotation {
+  id: string;
+  board: BoardId;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  label: string;
+  color: 'blue' | 'green' | 'amber' | 'red';
+}
+
 export interface ChipProgram {
   id: string;
   name: string;
@@ -103,6 +114,7 @@ export interface ChipProgram {
   mainGrid: ChipGrid;
   subA?: ChipGrid;
   subB?: ChipGrid;
+  annotations?: BoardAnnotation[];
   updatedAt: number;
 }
 

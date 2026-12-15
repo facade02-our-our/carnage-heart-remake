@@ -22,7 +22,8 @@ import type {
   SecondaryWeaponId,
   TraceStep
 } from '../../core/types.ts';
-import { BattleCanvasRenderer } from '../../render/battleCanvas.ts';
+import { BattleViewportRenderer, type ViewMode } from '../../render/battleView.ts';
+import { soundSynth } from '../../render/soundSynth.ts';
 
 export type EnemySquadPresetId = 'patrol' | 'rusher' | 'artillery' | 'ace_mixed';
 
@@ -91,7 +92,7 @@ export interface ArenaPanelCallbacks {
 export class ArenaPanelController {
   private readonly root: HTMLElement;
   private readonly cb: ArenaPanelCallbacks;
-  private renderer!: BattleCanvasRenderer;
+  private renderer!: BattleViewportRenderer;
   private sim!: BattleSimulation;
 
   private arenaId = 'europa_depot';
@@ -116,7 +117,7 @@ export class ArenaPanelController {
     this.root = root;
     this.cb = cb;
     this.mountSkeleton();
-    this.renderer = new BattleCanvasRenderer(this.root.querySelector<HTMLCanvasElement>('#arCanvas')!);
+    this.renderer = new BattleViewportRenderer(this.root.querySelector<HTMLCanvasElement>('#arCanvas')!);
     this.resetSimulation();
   }
 
@@ -220,12 +221,23 @@ export class ArenaPanelController {
       const rawDt = Math.min(0.05, (ts - this.lastFrameTs) / 1000);
       this.lastFrameTs = ts;
 
+      const prevProj = this.sim.state.projectiles.length;
+      const prevAlive = this.sim.state.mechs.filter((m) => m.alive).length;
+
       const scaled = rawDt * this.speed;
       const subSteps = Math.max(1, Math.ceil(scaled / FIXED_PHYSICS_DT));
       const stepDt = scaled / subSteps;
       for (let i = 0; i < subSteps; i++) {
         this.sim.step(stepDt);
         if (this.sim.state.winner) break;
+      }
+
+      if (this.sim.state.projectiles.length > prevProj) {
+        const newest = this.sim.state.projectiles[this.sim.state.projectiles.length - 1];
+        if (newest) soundSynth.playShot(newest.kind);
+      }
+      if (this.sim.state.mechs.filter((m) => m.alive).length < prevAlive) {
+        soundSynth.playExplosion();
       }
 
       this.drawNow();
@@ -240,7 +252,9 @@ export class ArenaPanelController {
 
       if (this.sim.state.winner) {
         this.stopLoop();
-        this.showResultOverlay(this.sim.getResult(), null);
+        const res = this.sim.getResult();
+        soundSynth.playVictory(res.winner === 'player');
+        this.showResultOverlay(res, null);
         return;
       }
       this.rafId = requestAnimationFrame(tickFrame);
@@ -363,10 +377,16 @@ export class ArenaPanelController {
         </div>
 
         <div class="ch-row-between ch-xs ch-muted ch-divider-bottom">
-          <div class="ch-row" style="gap: 10px;">
-            <label class="ch-row" style="gap: 4px; cursor: pointer;"><input id="arOptRadar" type="checkbox" checked />雷達扇形</label>
-            <label class="ch-row" style="gap: 4px; cursor: pointer;"><input id="arOptVec" type="checkbox" checked />瞄準與鎖定</label>
-            <label class="ch-row" style="gap: 4px; cursor: pointer;"><input id="arOptThreat" type="checkbox" checked />彈道預警</label>
+          <div class="ch-row" style="gap: 6px;">
+            <div class="ch-tabs" title="切換 3D 立體鏡頭或 2D 經典俯視">
+              <button class="ch-btn ch-btn-sm ar-cam ch-btn-active" data-cam="3d-tactical">🎥 3D斜視</button>
+              <button class="ch-btn ch-btn-sm ar-cam" data-cam="3d-follow">🎯 3D追尾</button>
+              <button class="ch-btn ch-btn-sm ar-cam" data-cam="3d-cinematic">🎬 3D低角</button>
+              <button class="ch-btn ch-btn-sm ar-cam" data-cam="2d">📐 2D俯視</button>
+            </div>
+            <label class="ch-row" style="gap: 4px; cursor: pointer;"><input id="arOptRadar" type="checkbox" checked />雷達</label>
+            <label class="ch-row" style="gap: 4px; cursor: pointer;"><input id="arOptVec" type="checkbox" checked />鎖定</label>
+            <label class="ch-row" style="gap: 4px; cursor: pointer;"><input id="arOptThreat" type="checkbox" checked />預警</label>
           </div>
           <span id="arClock" class="ch-mono">00.0s · Tick #0</span>
         </div>
@@ -407,6 +427,15 @@ export class ArenaPanelController {
         </div>
       </div>
     `;
+
+    // Wire camera mode buttons
+    this.root.querySelectorAll<HTMLButtonElement>('.ar-cam').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.renderer.setMode((btn.dataset.cam || '3d-tactical') as ViewMode);
+        this.root.querySelectorAll('.ar-cam').forEach((b) => b.classList.remove('ch-btn-active'));
+        btn.classList.add('ch-btn-active');
+      });
+    });
 
     // Wire selector events
     this.root.querySelector<HTMLSelectElement>('#arArena')!.addEventListener('change', (e) => {

@@ -2,13 +2,13 @@ import { ARENA_CATALOG } from '../../core/battle/arenas.ts';
 import { AI_TICK_DT, BattleSimulation, FIXED_PHYSICS_DT } from '../../core/battle/engine.ts';
 import type { BattleEncounter } from '../../core/campaign/campaignEngine.ts';
 import type { BattleResult } from '../../core/types.ts';
-import { BattleCanvasRenderer } from '../../render/battleCanvas.ts';
+import { BattleViewportRenderer, type ViewMode } from '../../render/battleView.ts';
 import { soundSynth } from '../../render/soundSynth.ts';
 
 export class LiveBattleModal {
   private readonly host: HTMLElement;
   private sim: BattleSimulation | null = null;
-  private renderer: BattleCanvasRenderer | null = null;
+  private renderer: BattleViewportRenderer | null = null;
   private rafId: number | null = null;
   private running = false;
   private speed = 1;
@@ -58,6 +58,16 @@ export class LiveBattleModal {
           </div>
         </div>
 
+        <div class="ch-row-between ch-xs ch-muted">
+          <div class="ch-tabs">
+            <button class="ch-btn ch-btn-sm bm-cam ch-btn-active" data-cam="3d-tactical">🎥 3D斜視</button>
+            <button class="ch-btn ch-btn-sm bm-cam" data-cam="3d-follow">🎯 3D追尾</button>
+            <button class="ch-btn ch-btn-sm bm-cam" data-cam="3d-cinematic">🎬 3D低角</button>
+            <button class="ch-btn ch-btn-sm bm-cam" data-cam="2d">📐 2D俯視</button>
+          </div>
+          <span>左鍵拖曳旋轉 3D 鏡頭 · 滾輪縮放</span>
+        </div>
+
         <div class="ch-canvas-wrap">
           <canvas id="bmCanvas" class="ch-canvas"></canvas>
         </div>
@@ -77,7 +87,15 @@ export class LiveBattleModal {
       </div>
     `;
 
-    this.renderer = new BattleCanvasRenderer(this.host.querySelector<HTMLCanvasElement>('#bmCanvas')!);
+    this.renderer = new BattleViewportRenderer(this.host.querySelector<HTMLCanvasElement>('#bmCanvas')!);
+
+    this.host.querySelectorAll<HTMLButtonElement>('.bm-cam').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.renderer?.setMode((b.dataset.cam || '3d-tactical') as ViewMode);
+        this.host.querySelectorAll('.bm-cam').forEach((x) => x.classList.remove('ch-btn-active'));
+        b.classList.add('ch-btn-active');
+      });
+    });
 
     this.host.querySelector('#bmPlay')!.addEventListener('click', () => {
       if (this.finishedResult) return;

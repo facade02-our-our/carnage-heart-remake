@@ -3,6 +3,7 @@ import { lintChipProgram } from '../../core/chips/linter.ts';
 import { createEmptyGrid } from '../../core/chips/presets.ts';
 import {
   CPU_SPECS,
+  type BoardAnnotation,
   type BoardId,
   type ChipCategory,
   type ChipCell,
@@ -164,6 +165,34 @@ export class ChipEditorController {
     this.notifyMutation();
   }
 
+  private addZoneAnnotation(): void {
+    const label = window.prompt('請輸入此區塊的繁中註解名稱（例如：閃彈區、集火輸出）：', '戰術區塊');
+    if (!label || !label.trim()) return;
+    const sizeStr = window.prompt('請輸入區塊大小（寬×高，例如 3x2）：', '3x2') || '2x2';
+    const match = sizeStr.match(/(\d+)\s*[xX×,]\s*(\d+)/);
+    const g = this.getActiveGrid();
+    const gw = g[0].length;
+    const gh = g.length;
+    const w = Math.max(1, Math.min(gw - this.selected.x, match ? Number(match[1]) : 2));
+    const h = Math.max(1, Math.min(gh - this.selected.y, match ? Number(match[2]) : 2));
+    const colors: BoardAnnotation['color'][] = ['blue', 'green', 'amber', 'red'];
+    const color = colors[(this.program.annotations?.length || 0) % colors.length];
+
+    this.pushUndo();
+    if (!this.program.annotations) this.program.annotations = [];
+    this.program.annotations.push({
+      id: `an_${Date.now()}`,
+      board: this.activeBoard,
+      x: this.selected.x,
+      y: this.selected.y,
+      w,
+      h,
+      label: label.trim(),
+      color
+    });
+    this.notifyMutation();
+  }
+
   private mountSkeleton(): void {
     this.root.innerHTML = `
       <div class="ch-card ch-stack">
@@ -171,10 +200,11 @@ export class ChipEditorController {
           <div>
             <h2 class="ch-h2">OKE 晶片實驗室（Chip Lab）</h2>
             <p class="ch-muted ch-xs" style="margin: 2px 0 0;">
-              點格選取後點晶片庫放入 · 支援拖曳搬移 · 右鍵刪除 · 雙擊旋轉出口 · Ctrl+Z 復原
+              點格選取後點晶片庫放入 · 拖曳搬移 · 右鍵刪除 · 雙擊旋轉出口 · 戰鬥中 SVG 連線即時動態高亮
             </p>
           </div>
           <div class="ch-row" style="gap: 6px;">
+            <button id="edAddNote" class="ch-btn" title="在目前選取格新增區塊註解標籤">🏷️ 貼註解</button>
             <button id="edUndo" class="ch-btn" title="復原 (Ctrl+Z)">↶ 復原</button>
             <button id="edRedo" class="ch-btn" title="重做 (Ctrl+Y)">↷ 重做</button>
             <button id="edClearBoard" class="ch-btn ch-btn-danger" title="清空目前分頁">清空本頁</button>
@@ -197,8 +227,14 @@ export class ChipEditorController {
         </div>
 
         <div class="ch-grid-scroll">
-          <div id="edGrid" class="ch-chip-grid"></div>
+          <div id="edBoardStage" class="ch-board-stage">
+            <div id="edZonesLayer" class="ch-zones-layer"></div>
+            <svg id="edWireSvg" class="ch-wire-svg" preserveAspectRatio="none"></svg>
+            <div id="edGrid" class="ch-chip-grid"></div>
+          </div>
         </div>
+
+        <div id="edZoneTags" class="ch-row" style="gap: 6px;"></div>
 
         <div id="edLintBar" class="ch-lint-bar"></div>
       </div>
@@ -230,6 +266,7 @@ export class ChipEditorController {
       </div>
     `;
 
+    this.root.querySelector('#edAddNote')!.addEventListener('click', () => this.addZoneAnnotation());
     this.root.querySelector('#edUndo')!.addEventListener('click', () => this.undo());
     this.root.querySelector('#edRedo')!.addEventListener('click', () => this.redo());
     this.root.querySelector('#edDeleteCell')!.addEventListener('click', () => this.deleteSelected());
@@ -473,6 +510,104 @@ export class ChipEditorController {
     gridEl.innerHTML = '';
     gridEl.appendChild(frag);
     this.root.querySelector('#edChipCount')!.textContent = `本頁已用 ${used} / ${w * h}`;
+    this.renderWireSvgAndZones(g, w, h);
+  }
+
+  private renderWireSvgAndZones(g: ChipGrid, w: number, h: number): void {
+    const svg = this.root.querySelector<SVGSVGElement>('#edWireSvg');
+    const zonesEl = this.root.querySelector<HTMLElement>('#edZonesLayer');
+    const tagsEl = this.root.querySelector<HTMLElement>('#edZoneTags');
+    if (!svg || !zonesEl || !tagsEl) return;
+
+    // 1. Collect executed transitions on this board for animated glowing flow!
+    const execEdges = new Set<string>();
+    const boardSteps = this.latestTrace.filter((t) => t.board === this.activeBoard);
+    for (let i = 0; i < boardSteps.length - 1; i++) {
+      const a = boardSteps[i];
+      const b = boardSteps[i + 1];
+      if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1) {
+        execEdges.add(`${a.x},${a.y}->${b.x},${b.y}`);
+      }
+    }
+
+    svg.setAttribute('viewBox', `0 0 ${w * 100} ${h * 100}`);
+    const lines: string[] = [];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const cell = g[y][x];
+        if (!cell) continue;
+        const def = CHIP_CATALOG[cell.type];
+        const exits: { dir?: Dir; kind: 'out' | 'true' | 'false' }[] = def.branch
+          ? [
+              { dir: cell.trueDir, kind: 'true' },
+              { dir: cell.falseDir, kind: 'false' }
+            ]
+          : [{ dir: cell.outDir, kind: 'out' }];
+
+        for (const ex of exits) {
+          if (!ex.dir || ex.dir === 'NONE') continue;
+          const nx = x + DIRS[ex.dir].dx;
+          const ny = y + DIRS[ex.dir].dy;
+          if (nx < 0 || nx >= w || ny < 0 || ny >= h || !g[ny][nx]) continue;
+
+          const ddx = DIRS[ex.dir].dx;
+          const ddy = DIRS[ex.dir].dy;
+          const x1 = x * 100 + 50 + ddx * 36;
+          const y1 = y * 100 + 50 + ddy * 36;
+          const x2 = nx * 100 + 50 - ddx * 36;
+          const y2 = ny * 100 + 50 - ddy * 36;
+          const isHot = execEdges.has(`${x},${y}->${nx},${ny}`);
+          const stroke = isHot
+            ? 'var(--warning, #f59e0b)'
+            : ex.kind === 'true'
+              ? 'var(--success, #22c55e)'
+              : ex.kind === 'false'
+                ? 'var(--error, #ef4444)'
+                : 'var(--primary, #38bdf8)';
+
+          lines.push(
+            `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${isHot ? 14 : 9}" stroke-linecap="round" opacity="${isHot ? 0.96 : 0.7}" class="${isHot ? 'ch-wire-flow' : ''}" />`
+          );
+        }
+      }
+    }
+    svg.innerHTML = lines.join('');
+
+    // 2. Render Zone Annotation frames & clickable delete/locate tags
+    const anns = (this.program.annotations || []).filter((a) => a.board === this.activeBoard);
+    zonesEl.innerHTML = anns
+      .map((a) => {
+        const left = (a.x / w) * 100;
+        const top = (a.y / h) * 100;
+        const width = (Math.min(w - a.x, a.w) / w) * 100;
+        const height = (Math.min(h - a.y, a.h) / h) * 100;
+        return `
+          <div class="ch-zone-box color-${a.color}" style="left:${left}%;top:${top}%;width:${width}%;height:${height}%;">
+            <span class="ch-zone-label">${a.label}</span>
+          </div>
+        `;
+      })
+      .join('');
+
+    tagsEl.innerHTML =
+      anns.length === 0
+        ? ''
+        : `<span class="ch-xs ch-muted">區塊註解：</span>` +
+          anns
+            .map(
+              (a) =>
+                `<button class="ch-btn ch-btn-sm ch-zone-pill color-${a.color}" data-anid="${a.id}" title="點擊刪除「${a.label}」註解">🏷️ ${a.label} ✕</button>`
+            )
+            .join('');
+
+    tagsEl.querySelectorAll<HTMLButtonElement>('[data-anid]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const id = b.dataset.anid;
+        this.pushUndo();
+        this.program.annotations = (this.program.annotations || []).filter((a) => a.id !== id);
+        this.notifyMutation();
+      });
+    });
   }
 
   private renderLintBar(): void {

@@ -116,6 +116,12 @@ export function buildPresetProgram(presetId: PresetId): ChipProgram {
     g[2][8] = cellSpec('FIRE_MG', {}, { o: 'NONE' });
     g[3][7] = cellSpec('FIRE_MISSILE', {}, { o: 'R' });
     g[3][8] = cellSpec('WIRE', {}, { o: 'U' });
+    prog.annotations = [
+      { id: 'an_k1', board: 'main', x: 0, y: 0, w: 3, h: 2, label: '避險與查視線', color: 'blue' },
+      { id: 'an_k2', board: 'main', x: 3, y: 0, w: 3, h: 3, label: '距離風箏控制', color: 'green' },
+      { id: 'an_k3', board: 'main', x: 5, y: 2, w: 4, h: 2, label: '控溫與武裝輸出', color: 'red' },
+      { id: 'an_ka', board: 'subA', x: 1, y: 0, w: 3, h: 2, label: '閃彈＋避牆防禦模組', color: 'amber' }
+    ];
     return prog;
   }
 
@@ -222,6 +228,13 @@ export function buildPresetProgram(presetId: PresetId): ChipProgram {
   g[2][6] = cellSpec('MOVE_STRAFE', { side: 'left' }, { o: 'R' });
   g[2][7] = cellSpec('CALL_SUB', { sub: 'subA' }, { o: 'R' });
   g[2][8] = cellSpec('CALL_SUB', { sub: 'subB' }, { o: 'NONE' });
+  prog.annotations = [
+    { id: 'an_a1', board: 'main', x: 1, y: 0, w: 3, h: 2, label: '3v3 集火＋旗標節奏', color: 'blue' },
+    { id: 'an_a2', board: 'main', x: 4, y: 1, w: 4, h: 3, label: '動態拉距與雙向橫移', color: 'green' },
+    { id: 'an_a3', board: 'main', x: 7, y: 2, w: 2, h: 1, label: '呼叫雙副程式', color: 'amber' },
+    { id: 'an_sa', board: 'subA', x: 1, y: 0, w: 3, h: 2, label: '閃彈＋隊友防撞＋避牆', color: 'amber' },
+    { id: 'an_sb', board: 'subB', x: 1, y: 0, w: 5, h: 2, label: '強制排熱＋全武裝連射', color: 'red' }
+  ];
 
   return prog;
 }

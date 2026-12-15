@@ -41,10 +41,10 @@ export function mountApp(root: HTMLElement): void {
         <div>
           <div class="ch-row" style="gap: 8px;">
             <h1 class="ch-h1">CARNAGE HEART 繁體中文復刻版</h1>
-            <span class="ch-badge ch-mono">v1.0 · 28晶片＋木星大戰略離線版</span>
+            <span class="ch-badge ch-mono">v2.0 · 3D立體對戰＋木星大戰略</span>
           </div>
           <p class="ch-xs ch-muted" style="margin: 2px 0 0;">
-            木星 15 據點大戰略 · OKE 改裝工廠 · 28 顆晶片＋副程式 A/B · 離屏快取 2D 引擎（低配電腦 60 FPS）
+            低多邊形 3D 機甲對戰 · 28 晶片＋SVG 動態訊號連線＋區塊註解 · 木星 15 據點大戰略（低配 Windows 60 FPS）
           </p>
         </div>
 
@@ -52,9 +52,14 @@ export function mountApp(root: HTMLElement): void {
           <nav id="mainNav" class="ch-tabs" aria-label="主功能分頁">
             <button class="ch-btn ch-btn-active" data-tab="campaign">🗺️ 木星大戰略</button>
             <button class="ch-btn" data-tab="garage">🔧 機體改裝廠</button>
-            <button class="ch-btn" data-tab="lab">🔬 晶片實驗室 &amp; 靶場</button>
+            <button class="ch-btn" data-tab="lab">🔬 晶片實驗室 &amp; 3D靶場</button>
             <button class="ch-btn" data-tab="tutorial">🎓 繁中實戰學院</button>
           </nav>
+          <select id="btnTheme" class="ch-select" title="切換介面與 3D 戰場配色主題">
+            <option value="dark">🌑 戰術深藍</option>
+            <option value="retro">🟢 復古雷達綠</option>
+            <option value="light">☀️ 工程淺色</option>
+          </select>
           <button id="btnSound" class="ch-btn" title="切換 Web Audio 輕量合成音效">🔊 音效:開</button>
         </div>
       </header>
@@ -256,6 +261,32 @@ export function mountApp(root: HTMLElement): void {
     soundSynth.setEnabled(next);
     soundBtn.textContent = next ? '🔊 音效:開' : '🔇 音效:關';
     if (next) soundSynth.playUiClick();
+  });
+
+  // Theme switcher (Dark / Retro PS1 CRT Green / Light Engineering Blueprint)
+  const themeSel = root.querySelector<HTMLSelectElement>('#btnTheme')!;
+  const applyTheme = (t: string) => {
+    document.documentElement.dataset.theme = t;
+    document.documentElement.classList.toggle('light', t === 'light');
+    try {
+      window.localStorage.setItem('ch_remake_theme_v2', t);
+    } catch {
+      // Ignore restricted storage
+    }
+    arenaCtrl.invalidateThemeAndRedraw();
+  };
+  try {
+    const savedTheme = window.localStorage.getItem('ch_remake_theme_v2');
+    if (savedTheme && ['dark', 'retro', 'light'].includes(savedTheme)) {
+      themeSel.value = savedTheme;
+      applyTheme(savedTheme);
+    }
+  } catch {
+    // Default dark
+  }
+  themeSel.addEventListener('change', () => {
+    soundSynth.playUiClick();
+    applyTheme(themeSel.value);
   });
 
   // Preset loader
