@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="《Carnage Heart》繁體中文 3D 復刻版 v3.0 — 零依賴單檔離線版" />
-  <title>Carnage Heart 繁體中文 3D 復刻版 v3.0（離線單檔版）</title>
+  <meta name="description" content="《Carnage Heart》繁體中文 3D 復刻版 v3.1 — 外星起伏地形＆零依賴單檔離線版" />
+  <title>Carnage Heart 繁體中文 3D 復刻版 v3.1（離線單檔版）</title>
   <style>
 * {
   box-sizing: border-box;
@@ -943,6 +943,7 @@ const CPU_SPECS                           = {
                
                 
                  
+                    
                           
                  
               
@@ -1026,6 +1027,8 @@ const CPU_SPECS                           = {
                    
                     
                                                
+                                                         
+                                                        
                       
  
 
@@ -1048,8 +1051,17 @@ const CPU_SPECS                           = {
             
             
             
-                                                                                  
+                                                                                                                     
                 
+ 
+
+                              
+            
+            
+                  
+                  
+                                                         
+                 
  
 
                              
@@ -1064,6 +1076,7 @@ const CPU_SPECS                           = {
                      
                 
                  
+                        
                             
                              
                             
@@ -1116,6 +1129,7 @@ const CPU_SPECS                           = {
                                      
                          
                          
+            
             
             
              
@@ -1179,6 +1193,8 @@ const CPU_SPECS                           = {
                   
             
             
+            
+             
              
              
                 
@@ -1188,13 +1204,15 @@ const CPU_SPECS                           = {
                  
                
                    
+                  
+                
                           
                          
                    
                        
                    
                    
-                                     
+                                                 
  
 
                                  
@@ -1213,6 +1231,7 @@ const CPU_SPECS                           = {
                               
             
             
+             
                
                
                   
@@ -1222,8 +1241,10 @@ const CPU_SPECS                           = {
                              
              
              
+              
              
              
+              
             
                    
                 
@@ -1234,6 +1255,7 @@ const CPU_SPECS                           = {
                               
             
             
+             
                 
                  
               
@@ -1323,6 +1345,11 @@ const ARENA_CATALOG                           = {
     biome: 'europa',
     width: 800,
     height: 500,
+    hills: [
+      { x: 250, y: 115, radiusX: 165, radiusY: 115, height: 13 },
+      { x: 550, y: 385, radiusX: 165, radiusY: 115, height: 13 },
+      { x: 400, y: 250, radiusX: 135, radiusY: 100, height: -4 }
+    ],
     obstacles: [
       { x: 365, y: 80, w: 70, h: 65, low: true },
       { x: 365, y: 355, w: 70, h: 65, low: true }
@@ -1344,6 +1371,11 @@ const ARENA_CATALOG                           = {
     biome: 'europa',
     width: 800,
     height: 500,
+    hills: [
+      { x: 530, y: 110, radiusX: 175, radiusY: 120, height: 22 },
+      { x: 270, y: 390, radiusX: 175, radiusY: 120, height: 22 },
+      { x: 400, y: 250, radiusX: 145, radiusY: 105, height: -5 }
+    ],
     obstacles: [
       { x: 265, y: 115, w: 54, h: 105, low: false },
       { x: 481, y: 280, w: 54, h: 105, low: false },
@@ -1366,6 +1398,13 @@ const ARENA_CATALOG                           = {
     biome: 'io',
     width: 800,
     height: 500,
+    hills: [
+      { x: 400, y: 250, radiusX: 175, radiusY: 130, height: 26 },
+      { x: 175, y: 120, radiusX: 135, radiusY: 105, height: -5 },
+      { x: 625, y: 380, radiusX: 135, radiusY: 105, height: -5 },
+      { x: 620, y: 115, radiusX: 145, radiusY: 100, height: 15 },
+      { x: 180, y: 385, radiusX: 145, radiusY: 100, height: 15 }
+    ],
     obstacles: [
       { x: 220, y: 105, w: 60, h: 60, low: false },
       { x: 520, y: 105, w: 60, h: 60, low: false },
@@ -1390,6 +1429,13 @@ const ARENA_CATALOG                           = {
     biome: 'ganymede',
     width: 800,
     height: 500,
+    hills: [
+      { x: 400, y: 92, radiusX: 210, radiusY: 95, height: 25 },
+      { x: 400, y: 408, radiusX: 210, radiusY: 95, height: 25 },
+      { x: 400, y: 250, radiusX: 130, radiusY: 85, height: 12 },
+      { x: 170, y: 250, radiusX: 115, radiusY: 115, height: -4 },
+      { x: 630, y: 250, radiusX: 115, radiusY: 115, height: -4 }
+    ],
     obstacles: [
       { x: 260, y: 140, w: 58, h: 70, low: false },
       { x: 482, y: 290, w: 58, h: 70, low: false },
@@ -1431,7 +1477,9 @@ const CHASSIS_CATALOG                                = {
     heatCool: 22,
     dashSpeed: 420,
     stability: 0.9,
-    description: '高機動、可跳躍越障且造價親民，適合量產狼群戰術、光束刃刺客或散彈繞背。'
+    minPitchDeg: -28,
+    maxPitchDeg: 32,
+    description: '高機動、可跳躍越障且造價親民，雙臂俯仰射角靈活（-28°~+32°），適合搶高地或光束刃繞背。'
   },
   balanced: {
     id: 'balanced',
@@ -1452,7 +1500,9 @@ const CHASSIS_CATALOG                                = {
     heatCool: 21,
     dashSpeed: 360,
     stability: 1.0,
-    description: '火力、裝甲、機動最均衡的主力萬用機，支援跳躍推進，適合擔任小隊中堅。'
+    minPitchDeg: -26,
+    maxPitchDeg: 30,
+    description: '火力、裝甲、機動最均衡的主力萬用機，支援跳躍與良好俯仰射角（-26°~+30°）。'
   },
   hover: {
     id: 'hover',
@@ -1473,7 +1523,9 @@ const CHASSIS_CATALOG                                = {
     heatCool: 20,
     dashSpeed: 400,
     stability: 0.95,
-    description: '橫移速度冠絕全場的風箏王者，無法跳躍越障但極難被直射砲火命中。'
+    minPitchDeg: -18,
+    maxPitchDeg: 24,
+    description: '橫移速度冠絕全場且上坡幾乎不掉速！俯仰角中等（-18°~+24°），適合山谷高速繞側風箏。'
   },
   quad: {
     id: 'quad',
@@ -1494,7 +1546,9 @@ const CHASSIS_CATALOG                                = {
     heatCool: 25,
     dashSpeed: 310,
     stability: 1.25,
-    description: '射擊穩定度極高、邊走邊射精準度佳，適合搭載狙擊雷射、電漿砲與曲射迫擊砲。'
+    minPitchDeg: -36,
+    maxPitchDeg: 38,
+    description: '擁有全場最廣俯仰射角（-36°~+38°）與極高射擊穩定度，天生的制高點狙擊與山坡架砲王者！'
   },
   heavy: {
     id: 'heavy',
@@ -1515,7 +1569,9 @@ const CHASSIS_CATALOG                                = {
     heatCool: 28,
     dashSpeed: 270,
     stability: 1.35,
-    description: '最高裝甲與散熱上限的重裝戰車型 OKE，搭配能量護盾或迫擊砲能構成銅牆鐵壁。'
+    minPitchDeg: -11,
+    maxPitchDeg: 22,
+    description: '最高裝甲與散熱的重戰車底盤；低矮砲塔俯角受限（-11°~+22°），平緩陣地正面壓制力無人能敵。'
   }
 };
 const PRIMARY_WEAPONS                                             = {
@@ -1808,6 +1864,17 @@ function computeEffectiveChassisStats(
     shieldMax: aux.shieldMax
   };
 }
+function getWeaponPitchLimits(
+  chassisId           ,
+  primaryWeapon                 
+)                                               {
+  const ch = CHASSIS_CATALOG[chassisId];
+  const bonus = primaryWeapon === 'shotgun' || primaryWeapon === 'blade' ? 6 : 0;
+  return {
+    minPitchDeg: ch.minPitchDeg - bonus,
+    maxPitchDeg: ch.maxPitchDeg + bonus
+  };
+}
 function calculateModelCost(
   chassisId           ,
   primary                 ,
@@ -1874,6 +1941,52 @@ function dist2D(x1        , y1        , x2        , y2        )         {
   return Math.hypot(x2 - x1, y2 - y1);
 }
 
+/**
+ * Deterministic smooth alien terrain elevation (meters above datum) at world (x, y).
+ * Uses compact Gaussian/bell hill & crater summation — O(hills) per query (< 0.001ms).
+ */
+function getTerrainHeight(arena          , x        , y        )         {
+  const hills = arena.hills;
+  if (!hills || hills.length === 0) return 0;
+  let z = 6; // Base datum so shallow valleys stay >= 0
+  for (let i = 0; i < hills.length; i++) {
+    const h = hills[i];
+    const nx = (x - h.x) / h.radiusX;
+    const ny = (y - h.y) / h.radiusY;
+    const d2 = nx * nx + ny * ny;
+    if (d2 < 3.6) {
+      z += h.height * Math.exp(-d2 * 1.35);
+    }
+  }
+  return Math.max(0, Math.min(40, z));
+}
+function getTerrainNormal(
+  arena          ,
+  x        ,
+  y        
+)                                         {
+  const eps = 8;
+  const hx1 = getTerrainHeight(arena, x - eps, y);
+  const hx2 = getTerrainHeight(arena, x + eps, y);
+  const hy1 = getTerrainHeight(arena, x, y - eps);
+  const hy2 = getTerrainHeight(arena, x, y + eps);
+  const dzdx = (hx2 - hx1) / (2 * eps);
+  const dzdy = (hy2 - hy1) / (2 * eps);
+  const len = Math.hypot(-dzdx, -dzdy, 1) || 1;
+  return { nx: -dzdx / len, ny: -dzdy / len, nz: 1 / len };
+}
+function getAimPitchDeg(
+  x1        ,
+  y1        ,
+  z1        ,
+  x2        ,
+  y2        ,
+  z2        
+)         {
+  const horiz = Math.max(1, Math.hypot(x2 - x1, y2 - y1));
+  return (Math.atan2(z2 - z1, horiz) * 180) / Math.PI;
+}
+
 /** Liang-Barsky line-segment vs AABB intersection test. */
 function segmentIntersectsRect(
   x1        ,
@@ -1917,6 +2030,39 @@ function hasLineOfSight(
 )          {
   for (const ob of obstacles) {
     if (segmentIntersectsRect(x1, y1, x2, y2, ob)) return false;
+  }
+  return true;
+}
+
+/**
+ * True 3D Line-of-Sight check across undulating alien terrain AND 3D rock heights.
+ * High-ground mechs can cleanly shoot over low rock mounds, while intervening hill crests block flat fire!
+ */
+function hasLineOfSight3D(
+  arena          ,
+  x1        ,
+  y1        ,
+  z1        ,
+  x2        ,
+  y2        ,
+  z2        
+)          {
+  const d = Math.hypot(x2 - x1, y2 - y1);
+  if (d < 4) return true;
+  const steps = Math.max(8, Math.min(36, Math.ceil(d / 14)));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const px = x1 + (x2 - x1) * t;
+    const py = y1 + (y2 - y1) * t;
+    const pz = z1 + (z2 - z1) * t;
+    const groundZ = getTerrainHeight(arena, px, py);
+    if (pz < groundZ + 1.5) return false;
+    for (const ob of arena.obstacles) {
+      if (px >= ob.x && px <= ob.x + ob.w && py >= ob.y && py <= ob.y + ob.h) {
+        const rockTop = groundZ + (ob.low ? 16 : 46);
+        if (pz < rockTop) return false;
+      }
+    }
   }
   return true;
 }
@@ -2106,12 +2252,12 @@ const CHIP_CATALOG                            = {
     }
   },
   CHECK_LOS: {
-    type: 'CHECK_LOS', name: '掩體視線', en: 'LINE OF SIGHT', short: '查視線',
+    type: 'CHECK_LOS', name: '掩體與射界', en: '3D LINE OF SIGHT', short: '查射界',
     cat: 'sensor', catLabel: '偵測判斷', branch: true,
-    desc: '檢查我方與鎖定目標之間是否暢通無掩體遮擋：視線暢通走「是」，被牆擋住走「否」。',
-    tip: '被掩體擋住時別浪費子彈！把「否」接到側向橫移，或直接改射「曲射迫擊砲」越牆轟炸！',
+    desc: '進行 3D 地形山坡、岩塊遮擋與底盤俯仰射角檢查：視線暢通且在射角內走「是」，被山坡／岩石擋住或超出俯仰角走「否」。',
+    tip: '被山坡或岩石擋住時把「否」接到側橫移或「曲射迫擊砲」，重戰車俯角不足時也能自動繞位！',
     defaultParams: () => ({}),
-    paramLabel: () => '視線暢通?'
+    paramLabel: () => '3D射界通?'
   },
   ENEMY_STAT: {
     type: 'ENEMY_STAT', name: '敵方狀態', en: 'ENEMY STAT', short: '敵狀態',
@@ -2145,8 +2291,8 @@ const CHIP_CATALOG                            = {
   SCAN_COVER: {
     type: 'SCAN_COVER', name: '掩體偵測', en: 'COVER SCAN', short: '掃掩體',
     cat: 'sensor', catLabel: '偵測判斷', branch: true,
-    desc: '偵測機體周圍指定半徑內是否存在高牆或矮牆掩體，用來判斷地形優勢。',
-    tip: '狙擊機與迫擊砲機可依掩體位置調整走位；近戰刺客發現身旁有掩體時可藉機跳躍繞背！',
+    desc: '偵測機體周圍指定半徑內是否存在高岩壁或矮岩丘掩體，用來判斷地形優勢。',
+    tip: '狙擊機與迫擊砲機可依掩體位置調整走位；近戰刺客發現身旁有岩丘時可藉機跳躍繞背！',
     defaultParams: () => ({ range: 120 }),
     paramLabel: (p) => `掩體<${p.range}m`
   },
@@ -2164,6 +2310,20 @@ const CHIP_CATALOG                            = {
         enemy_jammed: '敵受擾?',
         self_emp: '自受EMP?'
       }[String(p.check)] || 'ECM就緒?')
+  },
+  SCAN_ELEVATION: {
+    type: 'SCAN_ELEVATION', name: '地形與射角', en: 'ELEVATION / ARC', short: '高地射角',
+    cat: 'sensor', catLabel: '偵測判斷', branch: true,
+    desc: '偵測外星地形高低差與底盤俯仰射角：是否高於敵機、低於敵機、身處高坡，或敵機是否落在本機俯仰射角範圍內！',
+    tip: '履帶重戰車俯角較小（-11°），檢查「在射角內?」走「否」時改射飛彈／迫擊砲或倒退拉平角度！',
+    defaultParams: () => ({ check: 'in_pitch_arc' }),
+    paramLabel: (p) =>
+      ({
+        in_pitch_arc: '在射角內?',
+        higher_than_enemy: '高於敵機?',
+        lower_than_enemy: '低於敵機?',
+        on_high_ground: '身處高地?'
+      }[String(p.check)] || '在射角內?')
   },
 
   // =========================================================================
@@ -2569,7 +2729,15 @@ function evaluateChipProgram(
           } else {
             const inAngle = dir === 'all' ? true : Math.abs(normAngle(targetSnap.relAngle - offset)) <= fovRad / 2;
             const losOk = p.requireLOS
-              ? hasLineOfSight(mech.x, mech.y, targetSnap.enemy.x, targetSnap.enemy.y, state.arena.obstacles)
+              ? hasLineOfSight3D(
+                  state.arena,
+                  mech.x,
+                  mech.y,
+                  mech.z + 15,
+                  targetSnap.enemy.x,
+                  targetSnap.enemy.y,
+                  targetSnap.enemy.z + 15
+                )
               : true;
             branchResult = inAngle && losOk;
           }
@@ -2635,10 +2803,30 @@ function evaluateChipProgram(
         }
 
         case 'CHECK_LOS': {
-          branchResult = targetSnap.enemy
-            ? hasLineOfSight(mech.x, mech.y, targetSnap.enemy.x, targetSnap.enemy.y, state.arena.obstacles)
-            : false;
-          desc = '查視線';
+          if (!targetSnap.enemy) {
+            branchResult = false;
+          } else {
+            const los3d = hasLineOfSight3D(
+              state.arena,
+              mech.x,
+              mech.y,
+              mech.z + 15,
+              targetSnap.enemy.x,
+              targetSnap.enemy.y,
+              targetSnap.enemy.z + 15
+            );
+            const pitchDeg = getAimPitchDeg(
+              mech.x,
+              mech.y,
+              mech.z + 15,
+              targetSnap.enemy.x,
+              targetSnap.enemy.y,
+              targetSnap.enemy.z + 15
+            );
+            const limits = getWeaponPitchLimits(mech.chassisId, mech.primaryWeapon);
+            branchResult = los3d && pitchDeg >= limits.minPitchDeg && pitchDeg <= limits.maxPitchDeg;
+          }
+          desc = '3D射界';
           nextDir = branchResult ? cell.trueDir || 'NONE' : cell.falseDir || 'NONE';
           break;
         }
@@ -2728,6 +2916,33 @@ function evaluateChipProgram(
             branchResult = false;
           }
           desc = `電戰盾況(${def.paramLabel(p)})`;
+          nextDir = branchResult ? cell.trueDir || 'NONE' : cell.falseDir || 'NONE';
+          break;
+        }
+
+        case 'SCAN_ELEVATION': {
+          const chk = String(p.check || 'in_pitch_arc');
+          if (chk === 'on_high_ground') {
+            branchResult = getTerrainHeight(state.arena, mech.x, mech.y) >= 14;
+          } else if (!targetSnap.enemy) {
+            branchResult = false;
+          } else if (chk === 'higher_than_enemy') {
+            branchResult = mech.z > targetSnap.enemy.z + 5;
+          } else if (chk === 'lower_than_enemy') {
+            branchResult = mech.z < targetSnap.enemy.z - 5;
+          } else {
+            const pitchDeg = getAimPitchDeg(
+              mech.x,
+              mech.y,
+              mech.z + 15,
+              targetSnap.enemy.x,
+              targetSnap.enemy.y,
+              targetSnap.enemy.z + 15
+            );
+            const limits = getWeaponPitchLimits(mech.chassisId, mech.primaryWeapon);
+            branchResult = pitchDeg >= limits.minPitchDeg && pitchDeg <= limits.maxPitchDeg;
+          }
+          desc = `高地射角(${def.paramLabel(p)})`;
           nextDir = branchResult ? cell.trueDir || 'NONE' : cell.falseDir || 'NONE';
           break;
         }
@@ -2909,11 +3124,11 @@ class BattleSimulation {
     const mechs                     = [];
     playerUnits.slice(0, 3).forEach((cfg, idx) => {
       const sp = arena.playerSpawns[idx % arena.playerSpawns.length];
-      mechs.push(this.buildMech(cfg, idx, sp.x, sp.y, sp.angle));
+      mechs.push(this.buildMech(arena, cfg, idx, sp.x, sp.y, sp.angle));
     });
     enemyUnits.slice(0, 3).forEach((cfg, idx) => {
       const sp = arena.enemySpawns[idx % arena.enemySpawns.length];
-      mechs.push(this.buildMech(cfg, idx, sp.x, sp.y, sp.angle));
+      mechs.push(this.buildMech(arena, cfg, idx, sp.x, sp.y, sp.angle));
     });
 
     this.state = {
@@ -2937,6 +3152,7 @@ class BattleSimulation {
   }
 
           buildMech(
+    arena          ,
     cfg                 ,
     slotIndex        ,
     x        ,
@@ -2949,6 +3165,7 @@ class BattleSimulation {
     const sec = SECONDARY_WEAPONS[cfg.secondaryWeapon];
     const maxHp = Math.round(eff.hp * (cfg.hpScale ?? 1));
     const startHp = Math.max(1, Math.round(maxHp * (cfg.hpRatio ?? 1)));
+    const startZ = getTerrainHeight(arena, x, y) + (cfg.chassisId === 'hover' ? 4 : 0);
 
     return {
       id: cfg.id,
@@ -2962,6 +3179,7 @@ class BattleSimulation {
       armorType,
       x,
       y,
+      z: startZ,
       vx: 0,
       vy: 0,
       angle,
@@ -3023,17 +3241,18 @@ class BattleSimulation {
     colorKey        ,
     speed = 110,
     life = 0.4,
-    z = 16,
+    z         ,
     vz = 26
   )       {
     if (!this.emitVfx) return;
+    const baseZ = z ?? getTerrainHeight(this.state.arena, x, y) + 14;
     for (let i = 0; i < count; i++) {
       const a = this.rng.next() * Math.PI * 2;
       const sp = speed * (0.35 + this.rng.next() * 0.75);
       this.state.particles.push({
         x,
         y,
-        z,
+        z: baseZ,
         vx: Math.cos(a) * sp,
         vy: Math.sin(a) * sp,
         vz: vz * (0.5 + this.rng.next()),
@@ -3043,6 +3262,18 @@ class BattleSimulation {
         colorKey
       });
     }
+  }
+
+          computeClampedPitchRad(
+    m                  ,
+    enemy                         ,
+    weaponForArc                 
+  )         {
+    if (!enemy) return 0;
+    const rawDeg = getAimPitchDeg(m.x, m.y, m.z + 15, enemy.x, enemy.y, enemy.z + 15);
+    const { minPitchDeg, maxPitchDeg } = getWeaponPitchLimits(m.chassisId, weaponForArc);
+    const clamped = Math.max(minPitchDeg, Math.min(maxPitchDeg, rawDeg));
+    return (clamped * Math.PI) / 180;
   }
 
           applyDamageToMech(
@@ -3073,7 +3304,7 @@ class BattleSimulation {
           this.state.shockwaves.push({
             x: target.x,
             y: target.y,
-            z: 18,
+            z: target.z + 18,
             maxRadius: 42,
             colorKey: 'plasma',
             life: 0.34,
@@ -3093,7 +3324,6 @@ class BattleSimulation {
       attacker.stats.dmgDealt += dmg;
     }
 
-    // Apply EMP thermal spike & FCS jamming if applicable
     if (opts?.empHeat && opts.empHeat > 0) {
       const addedHeat = Math.round(opts.empHeat * arm.empResist);
       const wasOver = target.overheated;
@@ -3108,6 +3338,7 @@ class BattleSimulation {
         this.state.popups.push({
           x: target.x,
           y: target.y - CHASSIS_CATALOG[target.chassisId].radius - 18,
+          z: target.z + 44,
           text: `EMP +${addedHeat}熱`,
           life: 0.8,
           maxLife: 0.8,
@@ -3120,6 +3351,7 @@ class BattleSimulation {
       this.state.popups.push({
         x: target.x + (this.rng.next() - 0.5) * 14,
         y: target.y - CHASSIS_CATALOG[target.chassisId].radius - 6,
+        z: target.z + 38,
         text: shielded ? `盾-${dmg}` : `-${dmg}`,
         life: 0.65,
         maxLife: 0.65,
@@ -3130,13 +3362,13 @@ class BattleSimulation {
     if (target.hp <= 0) {
       target.alive = false;
       target.shieldActive = false;
-      this.spawnParticles(target.x, target.y, 28, 'enemy', 180, 0.7, 16, 55);
-      this.spawnParticles(target.x, target.y, 12, 'warning', 140, 0.55, 18, 45);
+      this.spawnParticles(target.x, target.y, 28, 'enemy', 180, 0.7, target.z + 16, 55);
+      this.spawnParticles(target.x, target.y, 12, 'warning', 140, 0.55, target.z + 18, 45);
       if (this.emitVfx) {
         this.state.shockwaves.push({
           x: target.x,
           y: target.y,
-          z: 14,
+          z: target.z + 14,
           maxRadius: 56,
           colorKey: 'warning',
           life: 0.42,
@@ -3181,7 +3413,7 @@ class BattleSimulation {
       }
     }
 
-    // 2. Update Mechs
+    // 2. Update Mechs (with true terrain elevation Z & slope speed physics)
     for (const m of s.mechs) {
       if (!m.alive) continue;
       const ch = CHASSIS_CATALOG[m.chassisId];
@@ -3216,7 +3448,7 @@ class BattleSimulation {
         }
       }
 
-      // ECM Jammer activation (requires auxModule === 'ecm')
+      // ECM Jammer activation
       if (
         m.intent.activateEcm &&
         m.auxModule === 'ecm' &&
@@ -3232,7 +3464,7 @@ class BattleSimulation {
           s.shockwaves.push({
             x: m.x,
             y: m.y,
-            z: 20,
+            z: m.z + 20,
             maxRadius: 125,
             colorKey: 'emp',
             life: 0.48,
@@ -3241,7 +3473,7 @@ class BattleSimulation {
         }
       }
 
-      // EN Regen (reduced while shield active)
+      // EN Regen
       const enRegenRate = m.shieldActive ? eff.enRegen * 0.35 : eff.enRegen;
       m.en = Math.min(m.enMax, m.en + enRegenRate * dt);
 
@@ -3268,7 +3500,7 @@ class BattleSimulation {
         m.angle = normAngle(m.angle + eff.turnRate * dt);
       }
 
-      // Jump Jet trigger (bipedal chassis only; vaults low cover & dodges low projectiles)
+      // Jump Jet trigger (bipedal chassis only; vaults low cover & leaps onto hills)
       if (m.intent.jumpDir && ch.canJump && m.jumpCd <= 0 && m.dashTimer <= 0 && m.en >= 45 && !m.overheated) {
         const offsets = { fwd: 0, right: Math.PI / 2, back: Math.PI, left: -Math.PI / 2 };
         const jAngle = m.angle + offsets[m.intent.jumpDir];
@@ -3278,7 +3510,7 @@ class BattleSimulation {
         m.jumpTimer = 0.44;
         m.jumpVx = Math.cos(jAngle) * (eff.speed * 1.9);
         m.jumpVy = Math.sin(jAngle) * (eff.speed * 1.9);
-        this.spawnParticles(m.x, m.y, 12, 'accent', 140, 0.35, 8, 22);
+        this.spawnParticles(m.x, m.y, 12, 'accent', 140, 0.35, m.z + 8, 22);
       }
 
       // Boost Dash trigger
@@ -3291,11 +3523,12 @@ class BattleSimulation {
         m.dashTimer = 0.22;
         m.dashVx = Math.cos(dAngle) * ch.dashSpeed;
         m.dashVy = Math.sin(dAngle) * ch.dashSpeed;
-        this.spawnParticles(m.x, m.y, 10, 'player', 130, 0.3, 12, 16);
+        this.spawnParticles(m.x, m.y, 10, 'player', 130, 0.3, m.z + 12, 16);
       }
 
-      // Velocity & Movement
+      // Velocity & Movement (with natural alien terrain slope scaling)
       const moveScale = m.overheated ? 0.65 : 1.0;
+      const curGroundZ = getTerrainHeight(s.arena, m.x, m.y);
       if (m.jumpTimer > 0) {
         m.jumpTimer = Math.max(0, m.jumpTimer - dt);
         m.vx = m.jumpVx;
@@ -3313,10 +3546,20 @@ class BattleSimulation {
         const dy = fy + ry;
         const mag = Math.hypot(dx, dy);
         if (mag > 0.001) {
+          const ux = dx / mag;
+          const uy = dy / mag;
+          const aheadZ = getTerrainHeight(s.arena, m.x + ux * 16, m.y + uy * 16);
+          const slope = (aheadZ - curGroundZ) / 16;
+          let slopeFactor = 1.0;
+          if (slope > 0.04) {
+            slopeFactor = m.chassisId === 'hover' ? Math.max(0.95, 1 - slope * 0.12) : Math.max(0.84, 1 - slope * 0.45);
+          } else if (slope < -0.04) {
+            slopeFactor = Math.min(1.07, 1 - slope * 0.18);
+          }
           const speedBoost = Math.min(1.25, mag);
-          const sp = eff.speed * moveScale * speedBoost * (m.intent.moveFwd < 0 ? 0.85 : 1.0);
-          m.vx = (dx / mag) * sp;
-          m.vy = (dy / mag) * sp;
+          const sp = eff.speed * moveScale * slopeFactor * speedBoost * (m.intent.moveFwd < 0 ? 0.85 : 1.0);
+          m.vx = ux * sp;
+          m.vy = uy * sp;
         } else {
           m.vx *= 0.8;
           m.vy *= 0.8;
@@ -3331,11 +3574,18 @@ class BattleSimulation {
       m.x = Math.max(pad, Math.min(s.arena.width - pad, m.x));
       m.y = Math.max(pad, Math.min(s.arena.height - pad, m.y));
 
-      // Obstacle collisions (skip low cover while airborne via JUMP_JET!)
+      // Obstacle collisions (skip low rock mounds while airborne via JUMP_JET!)
       for (const ob of s.arena.obstacles) {
         if (m.jumpTimer > 0 && ob.low) continue;
         resolveCircleRect(m, ob);
       }
+
+      // Sync true 3D mech altitude (terrain height + jump arc + hover float)
+      const nextGroundZ = getTerrainHeight(s.arena, m.x, m.y);
+      const jumpArcZ =
+        m.jumpTimer > 0 ? Math.max(0, 4 * 46 * (1 - m.jumpTimer / 0.44) * (m.jumpTimer / 0.44)) : 0;
+      const hoverZ = m.chassisId === 'hover' ? 4 : 0;
+      m.z = nextGroundZ + jumpArcZ + hoverZ;
 
       // Weapons (suppressed while overheated or actively venting heat)
       if (!m.overheated && !m.intent.coolVent) {
@@ -3364,21 +3614,26 @@ class BattleSimulation {
       }
     }
 
-    // 4. Update Projectiles
+    // 4. Update Projectiles (Full 3D Z-ballistics, hillside impact & 3D rock clearance!)
     for (let i = s.projectiles.length - 1; i >= 0; i--) {
       const p = s.projectiles[i];
       p.life -= dt;
 
-      // Mortar shell detonates on arrival (life <= 0) with high-arc splash damage!
+      // Mortar shell flies in high parabolic arc OVER hills and rocks, detonating on arrival!
       if (p.kind === 'mortar') {
+        const frac = p.maxLife ? Math.max(0, Math.min(1, 1 - p.life / p.maxLife)) : 0.5;
+        const sz = p.startZ ?? 20;
+        const ez = p.endZ ?? 6;
+        p.z = sz + (ez - sz) * frac + Math.sin(frac * Math.PI) * 108;
         if (this.emitVfx && p.trail) {
-          p.trail.push({ x: p.x, y: p.y });
+          p.trail.push({ x: p.x, y: p.y, z: p.z });
           if (p.trail.length > 16) p.trail.shift();
         }
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         if (p.life <= 0) {
-          const blastR = p.blastRadius ?? 60;
+          const impactZ = getTerrainHeight(s.arena, p.x, p.y);
+          const blastR = p.blastRadius ?? 66;
           const owner = s.mechs.find((m) => m.id === p.ownerId) ?? null;
           for (const m of s.mechs) {
             if (!m.alive || m.team === p.team) continue;
@@ -3388,12 +3643,12 @@ class BattleSimulation {
               this.applyDamageToMech(m, p.dmg * falloff, owner, { isSplash: true, hitColor: 'warning' });
             }
           }
-          this.spawnParticles(p.x, p.y, 18, 'warning', 155, 0.48, 8, 52);
+          this.spawnParticles(p.x, p.y, 18, 'warning', 155, 0.48, impactZ + 8, 52);
           if (this.emitVfx) {
             s.shockwaves.push({
               x: p.x,
               y: p.y,
-              z: 6,
+              z: impactZ + 4,
               maxRadius: blastR,
               colorKey: 'warning',
               life: 0.36,
@@ -3414,8 +3669,8 @@ class BattleSimulation {
         const target =
           s.mechs.find((m) => m.id === p.targetId && m.alive) ||
           s.mechs.find((m) => m.team !== p.team && m.alive);
-        // Enemy ECM Jammer disrupts homing lock!
         const jammed = target ? target.ecmTimer > 0 : false;
+        const groundHere = getTerrainHeight(s.arena, p.x, p.y);
         if (target && !jammed) {
           const desired = Math.atan2(target.y - p.y, target.x - p.x);
           const diff = normAngle(desired - p.angle);
@@ -3423,35 +3678,55 @@ class BattleSimulation {
           p.angle = normAngle(p.angle + Math.max(-maxT, Math.min(maxT, diff)));
           p.vx = Math.cos(p.angle) * p.speed;
           p.vy = Math.sin(p.angle) * p.speed;
+          // Terrain-following cruise altitude
+          const distToTarget = dist2D(p.x, p.y, target.x, target.y);
+          const desiredZ =
+            distToTarget < 75 ? target.z + 15 : Math.max(target.z + 16, groundHere + 22);
+          p.vz = (desiredZ - p.z) * 5.0;
         } else if (jammed) {
           p.angle = normAngle(p.angle + Math.sin(s.time * 18 + p.id) * 1.4 * dt);
           p.vx = Math.cos(p.angle) * p.speed;
           p.vy = Math.sin(p.angle) * p.speed;
+          p.vz = (groundHere + 26 - p.z) * 3.0;
         }
         if (this.emitVfx && p.trail) {
-          p.trail.push({ x: p.x, y: p.y });
+          p.trail.push({ x: p.x, y: p.y, z: p.z });
           if (p.trail.length > 14) p.trail.shift();
         }
       }
 
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+      p.z += p.vz * dt;
 
       if (p.x < 6 || p.x > s.arena.width - 6 || p.y < 6 || p.y > s.arena.height - 6) {
-        this.spawnParticles(p.x, p.y, 4, 'muted', 60, 0.22);
+        this.spawnParticles(p.x, p.y, 4, 'muted', 60, 0.22, p.z);
         s.projectiles.splice(i, 1);
         continue;
       }
 
+      const groundZ = getTerrainHeight(s.arena, p.x, p.y);
+
+      // Direct-fire hillside impact!
+      if (p.kind !== 'missile' && p.kind !== 'emp' && p.z < groundZ + 1.5) {
+        this.spawnParticles(p.x, p.y, p.kind === 'mg' ? 4 : 8, 'muted', 85, 0.26, groundZ + 2, 34);
+        s.projectiles.splice(i, 1);
+        continue;
+      }
+
+      // 3D Rock formation occlusion (high-ground shots cleanly clear low rocks!)
       let blocked = false;
       for (const ob of s.arena.obstacles) {
         if (p.x >= ob.x && p.x <= ob.x + ob.w && p.y >= ob.y && p.y <= ob.y + ob.h) {
-          blocked = true;
-          break;
+          const rockTop = groundZ + (ob.low ? 16 : 46);
+          if (p.z < rockTop) {
+            blocked = true;
+            break;
+          }
         }
       }
       if (blocked) {
-        this.spawnParticles(p.x, p.y, p.kind === 'mg' ? 4 : 9, p.kind === 'emp' ? 'emp' : 'warning', 95, 0.28);
+        this.spawnParticles(p.x, p.y, p.kind === 'mg' ? 4 : 9, p.kind === 'emp' ? 'emp' : 'warning', 95, 0.28, p.z);
         s.projectiles.splice(i, 1);
         continue;
       }
@@ -3459,12 +3734,16 @@ class BattleSimulation {
       let hitMech                          = null;
       for (const m of s.mechs) {
         if (!m.alive || m.team === p.team) continue;
-        // Airborne mechs dodge flat non-homing shots briefly
         if (m.jumpTimer > 0 && p.kind !== 'missile' && p.kind !== 'emp') continue;
         const r = CHASSIS_CATALOG[m.chassisId].radius;
         if (dist2D(p.x, p.y, m.x, m.y) <= r + p.radius) {
-          hitMech = m;
-          break;
+          // 3D altitude check: shots flying over/under due to steep elevation/depression miss cleanly!
+          const zLow = m.z - 5;
+          const zHigh = m.z + 33;
+          if (p.kind === 'missile' || p.kind === 'emp' || (p.z >= zLow && p.z <= zHigh)) {
+            hitMech = m;
+            break;
+          }
         }
       }
 
@@ -3480,13 +3759,14 @@ class BattleSimulation {
           p.kind === 'mg' || p.kind === 'shotgun' ? 5 : 13,
           p.kind === 'emp' ? 'emp' : p.kind === 'plasma' ? 'plasma' : 'warning',
           120,
-          0.32
+          0.32,
+          p.z
         );
         if (p.kind === 'emp' && this.emitVfx) {
           s.shockwaves.push({
             x: p.x,
             y: p.y,
-            z: 16,
+            z: hitMech.z + 16,
             maxRadius: 46,
             colorKey: 'emp',
             life: 0.34,
@@ -3497,7 +3777,7 @@ class BattleSimulation {
       }
     }
 
-    // 5. Update VFX (zero RNG usage in ambient smoke to preserve strict determinism)
+    // 5. Update VFX
     if (this.emitVfx) {
       this.smokeAccum += dt;
       if (this.smokeAccum >= 0.14) {
@@ -3508,7 +3788,7 @@ class BattleSimulation {
             s.particles.push({
               x: m.x + Math.cos(ang) * 5,
               y: m.y + Math.sin(ang) * 5,
-              z: 8,
+              z: m.z + 8,
               vx: Math.cos(ang) * 10,
               vy: Math.sin(ang) * 10,
               vz: 30,
@@ -3522,7 +3802,7 @@ class BattleSimulation {
             s.particles.push({
               x: m.x + Math.cos(ang) * 4,
               y: m.y + Math.sin(ang) * 4,
-              z: 18,
+              z: m.z + 18,
               vx: Math.cos(ang) * 14,
               vy: Math.sin(ang) * 14,
               vz: 26,
@@ -3592,8 +3872,9 @@ class BattleSimulation {
     const ch = CHASSIS_CATALOG[m.chassisId];
     const s = this.state;
     const spreadFactor = this.getSpreadFactor(m, enemy);
+    const muzzleZ = m.z + 15;
 
-    // Pulse MG (always available as standard fallback, strongest when primary === 'mg')
+    // Pulse MG (clamped to chassis pitch arc)
     if (m.intent.fireMG && m.mgCd <= 0) {
       const spec = PRIMARY_WEAPONS.mg;
       const dmg = m.primaryWeapon === 'mg' ? spec.dmg : Math.round(spec.dmg * 0.78);
@@ -3603,6 +3884,8 @@ class BattleSimulation {
       m.muzzleFlashTimer = 0.08;
       m.muzzleFlashKind = 'mg';
       const a = m.angle + (this.rng.next() - 0.5) * spec.spread * spreadFactor;
+      const pitch = this.computeClampedPitchRad(m, enemy, 'mg');
+      const cosP = Math.cos(pitch);
       s.projectiles.push({
         id: s.nextProjId++,
         kind: 'mg',
@@ -3610,8 +3893,10 @@ class BattleSimulation {
         ownerId: m.id,
         x: m.x + Math.cos(m.angle) * (ch.radius + 6),
         y: m.y + Math.sin(m.angle) * (ch.radius + 6),
-        vx: Math.cos(a) * spec.speed,
-        vy: Math.sin(a) * spec.speed,
+        z: muzzleZ,
+        vx: Math.cos(a) * cosP * spec.speed,
+        vy: Math.sin(a) * cosP * spec.speed,
+        vz: Math.sin(pitch) * spec.speed,
         speed: spec.speed,
         angle: a,
         turnRate: 0,
@@ -3623,7 +3908,7 @@ class BattleSimulation {
       m.stats.shots += 1;
     }
 
-    // Shotgun (strongest when primary === 'shotgun', or lighter tactical burst otherwise)
+    // Shotgun (generous close-quarters pitch arc)
     if (m.intent.fireShotgun && m.shotgunCd <= 0) {
       const spec = PRIMARY_WEAPONS.shotgun;
       const dmg = m.primaryWeapon === 'shotgun' ? spec.dmg : Math.round(spec.dmg * 0.75);
@@ -3632,6 +3917,8 @@ class BattleSimulation {
       if (m.heat >= 100) m.overheated = true;
       m.muzzleFlashTimer = 0.11;
       m.muzzleFlashKind = 'shotgun';
+      const pitch = this.computeClampedPitchRad(m, enemy, 'shotgun');
+      const cosP = Math.cos(pitch);
       for (let k = 0; k < spec.pellets; k++) {
         const frac = (k / (spec.pellets - 1) - 0.5) * spec.spread;
         const jitter = (this.rng.next() - 0.5) * 0.04 * spreadFactor;
@@ -3643,21 +3930,23 @@ class BattleSimulation {
           ownerId: m.id,
           x: m.x + Math.cos(m.angle) * (ch.radius + 5),
           y: m.y + Math.sin(m.angle) * (ch.radius + 5),
-          vx: Math.cos(a) * spec.speed,
-          vy: Math.sin(a) * spec.speed,
+          z: muzzleZ,
+          vx: Math.cos(a) * cosP * spec.speed,
+          vy: Math.sin(a) * cosP * spec.speed,
+          vz: Math.sin(pitch) * spec.speed,
           speed: spec.speed,
           angle: a,
           turnRate: 0,
           dmg,
           radius: 3,
-          life: 0.42, // Short-range punch
+          life: 0.42,
           targetId: null
         });
         m.stats.shots += 1;
       }
     }
 
-    // Heavy Plasma
+    // Heavy Plasma (clamped to chassis turret pitch arc)
     if (m.intent.firePlasma && m.plasmaCd <= 0) {
       const spec = PRIMARY_WEAPONS.plasma;
       const dmg = m.primaryWeapon === 'plasma' ? spec.dmg : Math.round(spec.dmg * 0.8);
@@ -3667,6 +3956,8 @@ class BattleSimulation {
       m.muzzleFlashTimer = 0.13;
       m.muzzleFlashKind = 'plasma';
       const a = m.angle + (this.rng.next() - 0.5) * spec.spread * spreadFactor;
+      const pitch = this.computeClampedPitchRad(m, enemy, 'plasma');
+      const cosP = Math.cos(pitch);
       s.projectiles.push({
         id: s.nextProjId++,
         kind: 'plasma',
@@ -3674,8 +3965,10 @@ class BattleSimulation {
         ownerId: m.id,
         x: m.x + Math.cos(m.angle) * (ch.radius + 7),
         y: m.y + Math.sin(m.angle) * (ch.radius + 7),
-        vx: Math.cos(a) * spec.speed,
-        vy: Math.sin(a) * spec.speed,
+        z: muzzleZ,
+        vx: Math.cos(a) * cosP * spec.speed,
+        vy: Math.sin(a) * cosP * spec.speed,
+        vz: Math.sin(pitch) * spec.speed,
         speed: spec.speed,
         angle: a,
         turnRate: 0,
@@ -3687,7 +3980,7 @@ class BattleSimulation {
       m.stats.shots += 1;
     }
 
-    // Sniper Laser (instant raycast beam — strongest when primary === 'laser')
+    // Sniper Laser (true 3D raycast beam obeying terrain hills, 3D rocks & chassis pitch arc!)
     if (m.intent.fireLaser && m.laserCd <= 0) {
       const spec = PRIMARY_WEAPONS.laser;
       const dmg = m.primaryWeapon === 'laser' ? spec.dmg : Math.round(spec.dmg * 0.72);
@@ -3700,61 +3993,85 @@ class BattleSimulation {
       m.stats.shots += 1;
 
       const a = m.angle + (this.rng.next() - 0.5) * spec.spread * spreadFactor;
+      const pitch = this.computeClampedPitchRad(m, enemy, 'laser');
+      const dxDir = Math.cos(a) * Math.cos(pitch);
+      const dyDir = Math.sin(a) * Math.cos(pitch);
+      const dzDir = Math.sin(pitch);
+
       const startX = m.x + Math.cos(m.angle) * (ch.radius + 8);
       const startY = m.y + Math.sin(m.angle) * (ch.radius + 8);
+      const startZ = muzzleZ + 2;
       const stepDist = 6;
       let endX = startX;
       let endY = startY;
+      let endZ = startZ;
       let hitTarget                          = null;
 
       for (let d = stepDist; d <= maxRange; d += stepDist) {
-        const px = startX + Math.cos(a) * d;
-        const py = startY + Math.sin(a) * d;
+        const px = startX + dxDir * d;
+        const py = startY + dyDir * d;
+        const pz = startZ + dzDir * d;
         if (px < 6 || px > s.arena.width - 6 || py < 6 || py > s.arena.height - 6) {
           endX = px;
           endY = py;
+          endZ = pz;
+          break;
+        }
+        const gZ = getTerrainHeight(s.arena, px, py);
+        if (pz < gZ + 1.5) {
+          endX = px;
+          endY = py;
+          endZ = gZ + 1.5;
+          this.spawnParticles(px, py, 6, 'laser', 100, 0.25, endZ);
           break;
         }
         let wallHit = false;
         for (const ob of s.arena.obstacles) {
           if (px >= ob.x && px <= ob.x + ob.w && py >= ob.y && py <= ob.y + ob.h) {
-            wallHit = true;
-            break;
+            if (pz < gZ + (ob.low ? 16 : 46)) {
+              wallHit = true;
+              break;
+            }
           }
         }
         if (wallHit) {
           endX = px;
           endY = py;
-          this.spawnParticles(px, py, 7, 'laser', 110, 0.28);
+          endZ = pz;
+          this.spawnParticles(px, py, 7, 'laser', 110, 0.28, pz);
           break;
         }
         for (const cand of s.mechs) {
           if (!cand.alive || cand.team === m.team) continue;
           const r = CHASSIS_CATALOG[cand.chassisId].radius + 3;
-          if (dist2D(px, py, cand.x, cand.y) <= r) {
+          if (dist2D(px, py, cand.x, cand.y) <= r && pz >= cand.z - 5 && pz <= cand.z + 34) {
             hitTarget = cand;
             endX = px;
             endY = py;
+            endZ = pz;
             break;
           }
         }
         if (hitTarget) break;
         endX = px;
         endY = py;
+        endZ = pz;
       }
 
       if (hitTarget) {
         this.applyDamageToMech(hitTarget, dmg, m, { hitColor: 'laser' });
-        this.spawnParticles(endX, endY, 12, 'laser', 145, 0.34);
+        this.spawnParticles(endX, endY, 12, 'laser', 145, 0.34, endZ);
       }
 
       if (this.emitVfx) {
         s.beams.push({
           x1: startX,
           y1: startY,
+          z1: startZ,
           x2: endX,
           y2: endY,
-          z: 17,
+          z2: endZ,
+          z: startZ,
           colorKey: m.team === 'player' ? 'laser' : 'enemy',
           width: m.primaryWeapon === 'laser' ? 4.4 : 2.8,
           life: 0.24,
@@ -3763,13 +4080,13 @@ class BattleSimulation {
       }
     }
 
-    // Beam Blade Melee Slash (close-range shield-breaking crescent arc!)
-    if (m.intent.meleeSlash && m.bladeCd <= 0 && m.en >= (PRIMARY_WEAPONS.blade.enCost ?? 14)) {
+    // Beam Blade Melee Slash (close-range 3D elevation tolerant arc)
+    if (m.intent.meleeSlash && m.bladeCd <= 0 && m.en >= (PRIMARY_WEAPONS.blade.enCost ?? 10)) {
       const spec = PRIMARY_WEAPONS.blade;
       const dmg = m.primaryWeapon === 'blade' ? spec.dmg : Math.round(spec.dmg * 0.65);
-      const reach = spec.range ?? 78;
+      const reach = spec.range ?? 86;
       m.bladeCd = spec.cd;
-      m.en -= spec.enCost ?? 14;
+      m.en -= spec.enCost ?? 10;
       m.heat = Math.min(100, m.heat + spec.heat);
       if (m.heat >= 100) m.overheated = true;
       m.muzzleFlashTimer = 0.16;
@@ -3780,6 +4097,7 @@ class BattleSimulation {
         s.slashes.push({
           x: m.x,
           y: m.y,
+          z: m.z + 16,
           angle: m.angle,
           radius: reach,
           arc: 1.95,
@@ -3792,20 +4110,20 @@ class BattleSimulation {
       for (const cand of s.mechs) {
         if (!cand.alive || cand.team === m.team) continue;
         const d = dist2D(m.x, m.y, cand.x, cand.y);
-        if (d <= reach + CHASSIS_CATALOG[cand.chassisId].radius) {
+        if (d <= reach + CHASSIS_CATALOG[cand.chassisId].radius && Math.abs(cand.z - m.z) <= 30) {
           const rel = Math.abs(normAngle(Math.atan2(cand.y - m.y, cand.x - m.x) - m.angle));
           if (rel <= 1.05) {
             this.applyDamageToMech(cand, dmg, m, {
               shieldBreakMult: spec.shieldBreakMult ?? 1.85,
               hitColor: 'blade'
             });
-            this.spawnParticles(cand.x, cand.y, 14, 'blade', 150, 0.36);
+            this.spawnParticles(cand.x, cand.y, 14, 'blade', 150, 0.36, cand.z + 16);
           }
         }
       }
     }
 
-    // Homing Missile (requires secondary missile / heavy_missile and ammo > 0)
+    // Homing Missile (terrain-following, unaffected by turret pitch limits!)
     if (
       m.intent.fireMissile &&
       m.missileCd <= 0 &&
@@ -3831,8 +4149,10 @@ class BattleSimulation {
           ownerId: m.id,
           x: m.x + Math.cos(launchAngle) * (ch.radius + 5),
           y: m.y + Math.sin(launchAngle) * (ch.radius + 5),
+          z: m.z + 22,
           vx: Math.cos(launchAngle) * spec.speed,
           vy: Math.sin(launchAngle) * spec.speed,
+          vz: 26,
           speed: spec.speed,
           angle: launchAngle,
           turnRate: spec.turnRate,
@@ -3847,7 +4167,7 @@ class BattleSimulation {
       }
     }
 
-    // EMP Pulse Pod (requires secondary === 'emp' and ammo > 0)
+    // EMP Pulse Pod (guided, unaffected by pitch limits)
     if (m.intent.fireEmp && m.empCd <= 0 && m.missiles > 0 && m.secondaryWeapon === 'emp') {
       const spec = SECONDARY_WEAPONS.emp;
       m.missiles -= 1;
@@ -3864,8 +4184,10 @@ class BattleSimulation {
         ownerId: m.id,
         x: m.x + Math.cos(launchAngle) * (ch.radius + 6),
         y: m.y + Math.sin(launchAngle) * (ch.radius + 6),
+        z: m.z + 20,
         vx: Math.cos(launchAngle) * spec.speed,
         vy: Math.sin(launchAngle) * spec.speed,
+        vz: 18,
         speed: spec.speed,
         angle: launchAngle,
         turnRate: spec.turnRate,
@@ -3873,14 +4195,14 @@ class BattleSimulation {
         radius: 6,
         life: 2.6,
         maxLife: 2.6,
-        empHeat: spec.empHeat ?? 42,
+        empHeat: spec.empHeat ?? 46,
         targetId: enemy ? enemy.id : null,
         trail: this.emitVfx ? [] : undefined
       });
       m.stats.shots += 1;
     }
 
-    // Artillery Mortar (requires secondary === 'mortar' and ammo > 0; flies OVER all walls!)
+    // Artillery Mortar (flies high OVER hills and crags!)
     if (m.intent.fireMortar && m.mortarCd <= 0 && m.missiles > 0 && m.secondaryWeapon === 'mortar') {
       const spec = SECONDARY_WEAPONS.mortar;
       m.missiles -= 1;
@@ -3901,6 +4223,8 @@ class BattleSimulation {
       const d = Math.max(60, dist2D(m.x, m.y, clampedTx, clampedTy));
       const flightTime = Math.max(0.45, Math.min(2.1, d / spec.speed));
       const ang = Math.atan2(clampedTy - m.y, clampedTx - m.x);
+      const startZ = m.z + 22;
+      const endZ = getTerrainHeight(s.arena, clampedTx, clampedTy) + 4;
 
       s.projectiles.push({
         id: s.nextProjId++,
@@ -3909,8 +4233,10 @@ class BattleSimulation {
         ownerId: m.id,
         x: m.x,
         y: m.y,
+        z: startZ,
         vx: (clampedTx - m.x) / flightTime,
         vy: (clampedTy - m.y) / flightTime,
+        vz: 0,
         speed: d / flightTime,
         angle: ang,
         turnRate: 0,
@@ -3918,8 +4244,10 @@ class BattleSimulation {
         radius: 6,
         life: flightTime,
         maxLife: flightTime,
+        startZ,
+        endZ,
         highAltitude: true,
-        blastRadius: spec.blastRadius ?? 60,
+        blastRadius: spec.blastRadius ?? 66,
         targetX: clampedTx,
         targetY: clampedTy,
         targetId: enemy ? enemy.id : null,
@@ -3955,11 +4283,6 @@ class BattleSimulation {
     };
   }
 }
-
-/**
- * Headless ultra-fast deterministic battle resolver for Grand Strategy auto-resolve
- * and automated test balancing suites (typically finishes in < 5ms).
- */
 function autoResolveBattle(
   arena          ,
   playerUnits                   ,
@@ -4843,12 +5166,29 @@ function queueProduction(
     id: `prod_${state.nextUid++}`,
     modelId,
     turnsLeft: model.buildTurns,
-    targetNodeId
+    targetNodeId,
+    paidCost: model.buildCost
   });
   state.logs.unshift(
     `[工廠排程] ${JUPITER_NODE_MAP[targetNodeId].name} 開始量產「${model.name}」（-${model.buildCost} Cr，剩餘 ${model.buildTurns} 回合）。`
   );
   return { ok: true };
+}
+function cancelProduction(
+  state               ,
+  orderId        
+)                                                    {
+  const idx = state.productionQueue.findIndex((o) => o.id === orderId);
+  if (idx < 0) return { ok: false, refunded: 0, error: '找不到指定的生產排程。' };
+  const [order] = state.productionQueue.splice(idx, 1);
+  const model = state.models[order.modelId];
+  const refund = order.paidCost ?? model?.buildCost ?? 0;
+  state.credits += refund;
+  const nodeName = JUPITER_NODE_MAP[order.targetNodeId]?.name || '兵工廠';
+  state.logs.unshift(
+    `[取消排程] 已取消 ${nodeName} 的「${model?.name || 'OKE'}」量產訂單，全額退還 +${refund} Cr。`
+  );
+  return { ok: true, refunded: refund };
 }
 function repairSquadInstant(state               , squadId        )                                                {
   const sq = state.squads[squadId];
@@ -5647,46 +5987,101 @@ class BattleCanvasRenderer {
       bctx.stroke();
     }
 
+    // Topographic elevation contour bands (shows hills & valleys in 2D top-down view!)
+    if (arena.hills && arena.hills.length > 0) {
+      bctx.save();
+      for (const h of arena.hills) {
+        const isHill = h.height > 0;
+        const levels = [0.92, 0.64, 0.36];
+        levels.forEach((sc, idx) => {
+          bctx.beginPath();
+          bctx.ellipse(h.x, h.y, h.radiusX * sc, h.radiusY * sc, 0, 0, Math.PI * 2);
+          bctx.fillStyle = isHill
+            ? c.isLight
+              ? `rgba(56, 189, 248, ${(0.04 + idx * 0.025).toFixed(3)})`
+              : `rgba(125, 211, 252, ${(0.035 + idx * 0.025).toFixed(3)})`
+            : c.isLight
+              ? `rgba(15, 23, 42, ${(0.03 + idx * 0.015).toFixed(3)})`
+              : `rgba(0, 0, 0, ${(0.12 + idx * 0.05).toFixed(3)})`;
+          bctx.fill();
+          bctx.strokeStyle = isHill
+            ? c.isLight
+              ? 'rgba(37, 99, 235, 0.16)'
+              : 'rgba(125, 211, 252, 0.16)'
+            : 'rgba(148, 163, 184, 0.12)';
+          bctx.lineWidth = 1;
+          bctx.setLineDash(isHill ? [] : [4, 4]);
+          bctx.stroke();
+        });
+        bctx.setLineDash([]);
+        bctx.font = '600 10px ui-monospace, Consolas, monospace';
+        bctx.fillStyle = c.muted;
+        bctx.globalAlpha = 0.72;
+        bctx.textAlign = 'center';
+        bctx.fillText(isHill ? `高地 +${h.height}m` : `低谷 ${h.height}m`, h.x, h.y + 3);
+        bctx.globalAlpha = 1;
+      }
+      bctx.restore();
+    }
+
     // Outer frame
     bctx.strokeStyle = c.highCoverStroke;
     bctx.lineWidth = 4;
     bctx.strokeRect(4, 4, arena.width - 8, arena.height - 8);
 
-    // Cover blocks (distinguish High Wall vs Low Jumpable Cover)
+    // Irregular Alien Rock Outcrops (matching 3D 7-sided polygons!)
     for (const ob of arena.obstacles) {
+      const cx = ob.x + ob.w * 0.5;
+      const cy = ob.y + ob.h * 0.5;
+      const rx = ob.w * 0.5;
+      const ry = ob.h * 0.5;
+      const hash = (k        ) => {
+        const v = Math.sin(ob.x * 12.9898 + ob.y * 78.233 + k * 37.719) * 43758.5453;
+        return v - Math.floor(v);
+      };
+      const pts                     = [];
+      for (let i = 0; i < 7; i++) {
+        const ang = (i / 7) * Math.PI * 2 + (hash(i + 1) - 0.5) * 0.24;
+        const rm = 0.8 + hash(i + 17) * 0.28;
+        pts.push([cx + Math.cos(ang) * rx * rm, cy + Math.sin(ang) * ry * rm]);
+      }
+
+      bctx.save();
+      bctx.beginPath();
+      bctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) bctx.lineTo(pts[i][0], pts[i][1]);
+      bctx.closePath();
+
       if (ob.low) {
         bctx.fillStyle = c.lowCoverFill;
         bctx.strokeStyle = c.lowCoverStroke;
-        bctx.lineWidth = 1.6;
-        bctx.setLineDash([5, 4]);
-        bctx.fillRect(ob.x, ob.y, ob.w, ob.h);
-        bctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+        bctx.lineWidth = 1.8;
+        bctx.setLineDash([5, 3]);
+        bctx.fill();
+        bctx.stroke();
         bctx.setLineDash([]);
         bctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
         bctx.fillStyle = c.lowCoverStroke;
         bctx.textAlign = 'center';
         bctx.textBaseline = 'middle';
-        bctx.fillText('矮牆', ob.x + ob.w / 2, ob.y + ob.h / 2);
+        bctx.fillText('矮岩', cx, cy);
       } else {
         bctx.fillStyle = c.highCoverFill;
         bctx.strokeStyle = c.highCoverStroke;
         bctx.lineWidth = 2;
-        bctx.fillRect(ob.x, ob.y, ob.w, ob.h);
-        bctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
-        bctx.save();
-        bctx.beginPath();
-        bctx.rect(ob.x, ob.y, ob.w, ob.h);
-        bctx.clip();
+        bctx.fill();
+        bctx.stroke();
+        // Faceted peak lines
         bctx.strokeStyle = c.gridMajor;
         bctx.lineWidth = 1;
-        for (let k = -ob.h; k < ob.w + ob.h; k += 12) {
+        for (const [px, py] of pts) {
           bctx.beginPath();
-          bctx.moveTo(ob.x + k, ob.y);
-          bctx.lineTo(ob.x + k - ob.h, ob.y + ob.h);
+          bctx.moveTo(cx, cy);
+          bctx.lineTo(px, py);
           bctx.stroke();
         }
-        bctx.restore();
       }
+      bctx.restore();
     }
   }
 
@@ -7088,7 +7483,358 @@ class BattleRenderer3D {
     }
   }
 
-          pushMech3D(queue            , m                  , stateTime        , isFocused         )       {
+  /**
+   * Helper: pushes a faceted 3D polygon face into the Z-sorted draw list with back-face culling
+   * and directional Lambertian lighting.
+   */
+          pushPolyFace(
+    queue            ,
+    verts        ,
+    rgb                          ,
+    edgeAlpha = 0.28
+  )       {
+    if (verts.length < 3) return;
+    const proj = verts.map((v) => this.project(v.x, v.y, v.z));
+    if (proj.some((p) => !p.visible)) return;
+
+    // Outward normal from (v1 - v0) x (v2 - v0)
+    const e1x = verts[1].x - verts[0].x;
+    const e1y = verts[1].y - verts[0].y;
+    const e1z = verts[1].z - verts[0].z;
+    const e2x = verts[2].x - verts[0].x;
+    const e2y = verts[2].y - verts[0].y;
+    const e2z = verts[2].z - verts[0].z;
+    let nx = e1y * e2z - e1z * e2y;
+    let ny = e1z * e2x - e1x * e2z;
+    let nz = e1x * e2y - e1y * e2x;
+    const nlen = Math.hypot(nx, ny, nz);
+    if (nlen < 1e-6) return;
+    nx /= nlen;
+    ny /= nlen;
+    nz /= nlen;
+
+    let fcx = 0;
+    let fcy = 0;
+    let fcz = 0;
+    let depthSum = 0;
+    for (let i = 0; i < verts.length; i++) {
+      fcx += verts[i].x;
+      fcy += verts[i].y;
+      fcz += verts[i].z;
+      depthSum += proj[i].depth;
+    }
+    fcx /= verts.length;
+    fcy /= verts.length;
+    fcz /= verts.length;
+
+    const toCamX = this.camPos.x - fcx;
+    const toCamY = this.camPos.y - fcy;
+    const toCamZ = this.camPos.z - fcz;
+    if (nx * toCamX + ny * toCamY + nz * toCamZ <= 0) return;
+
+    const ndl = Math.max(0, nx * LIGHT_DIR.x + ny * LIGHT_DIR.y + nz * LIGHT_DIR.z);
+    const light = 0.44 + ndl * 0.68;
+    const fill = shadeRgb(rgb, light);
+    const stroke = edgeAlpha > 0 ? shadeRgb(rgb, light * 0.48, edgeAlpha) : '';
+    const depth = depthSum / verts.length;
+
+    queue.push({
+      depth,
+      draw: (ctx) => {
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.moveTo(proj[0].sx, proj[0].sy);
+        for (let i = 1; i < proj.length; i++) ctx.lineTo(proj[i].sx, proj[i].sy);
+        ctx.closePath();
+        ctx.fill();
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+    });
+  }
+
+  /**
+   * Renders a deterministic, irregular low-poly alien rock formation (7-sided tapered crag +
+   * faceted peak + optional side boulder) seated firmly into the undulating terrain!
+   */
+          pushRockFormation3D(
+    queue            ,
+    arena          ,
+    ob              ,
+    biome            ,
+    baseRgb                          
+  )       {
+    const cx = ob.x + ob.w * 0.5;
+    const cy = ob.y + ob.h * 0.5;
+    const rx = ob.w * 0.5;
+    const ry = ob.h * 0.5;
+    const groundZ = getTerrainHeight(arena, cx, cy);
+    const baseZ = groundZ - 3; // Sink base slightly into slope so rock never floats
+    const rockH = ob.low ? 15.5 : 44;
+
+    // Deterministic hash seeded by obstacle position
+    const hash = (k        )         => {
+      const v = Math.sin(ob.x * 12.9898 + ob.y * 78.233 + k * 37.719) * 43758.5453;
+      return v - Math.floor(v);
+    };
+
+    const sides = 7;
+    const basePts         = [];
+    const topPts         = [];
+    const shiftX = (hash(99) - 0.5) * rx * 0.24;
+    const shiftY = (hash(101) - 0.5) * ry * 0.24;
+
+    for (let i = 0; i < sides; i++) {
+      // Clockwise in X/Y (Y-down screen-world, Z-up) => outward side normals!
+      const baseAng = (i / sides) * Math.PI * 2 + (hash(i + 1) - 0.5) * 0.24;
+      const radMult = 0.8 + hash(i + 17) * 0.28;
+      const topScale = ob.low ? 0.62 + hash(i + 33) * 0.18 : 0.46 + hash(i + 33) * 0.22;
+      const hJitter = rockH * (0.86 + hash(i + 51) * 0.22);
+
+      const bx = cx + Math.cos(baseAng) * rx * radMult;
+      const by = cy + Math.sin(baseAng) * ry * radMult;
+      const tx = cx + shiftX + Math.cos(baseAng) * rx * radMult * topScale;
+      const ty = cy + shiftY + Math.sin(baseAng) * ry * radMult * topScale;
+
+      basePts.push({ x: bx, y: by, z: baseZ });
+      topPts.push({ x: tx, y: ty, z: groundZ + hJitter });
+    }
+
+    const peak       = {
+      x: cx + shiftX * 1.15,
+      y: cy + shiftY * 1.15,
+      z: groundZ + rockH + (ob.low ? 3.2 : 8.5)
+    };
+
+    // Biome-specific crystalline/volcanic top highlight tint
+    const capRgb                           =
+      ob.low
+        ? blendRgb(baseRgb, [255, 224, 130], 0.16)
+        : biome === 'europa'
+          ? blendRgb(baseRgb, [210, 244, 255], 0.28)
+          : biome === 'io'
+            ? blendRgb(baseRgb, [185, 86, 44], 0.22)
+            : blendRgb(baseRgb, [195, 212, 232], 0.18);
+
+    for (let i = 0; i < sides; i++) {
+      const next = (i + 1) % sides;
+      // Side rock facet (outward winding for Z-up coordinate system)
+      this.pushPolyFace(queue, [basePts[next], basePts[i], topPts[i], topPts[next]], baseRgb, 0.34);
+      // Faceted peak roof triangle
+      this.pushPolyFace(queue, [topPts[next], topPts[i], peak], capRgb, 0.26);
+    }
+
+    // Secondary side rock boulder on tall crags in high quality for organic geological silhouette!
+    if (!ob.low && this.quality === 'high') {
+      const subAng = hash(77) * Math.PI * 2;
+      const subCx = cx + Math.cos(subAng) * rx * 0.58;
+      const subCy = cy + Math.sin(subAng) * ry * 0.58;
+      const subG = getTerrainHeight(arena, subCx, subCy);
+      const subRgb =
+        biome === 'io' ? blendRgb(baseRgb, [180, 74, 34], 0.38) : blendRgb(baseRgb, [30, 42, 56], 0.25);
+      this.pushBox(queue, subCx, subCy, subG + 7, rx * 0.34, ry * 0.32, 9, subAng * 0.7, subRgb, 0.32);
+    }
+
+    if (ob.low) {
+      const lbl = this.project(peak.x, peak.y, peak.z + 5);
+      if (lbl.visible) {
+        queue.push({
+          depth: lbl.depth - 5,
+          draw: (c) => {
+            c.font = '700 12px ui-sans-serif, system-ui, sans-serif';
+            c.fillStyle = this.palette.warningHex;
+            c.textAlign = 'center';
+            c.fillText('矮岩', lbl.sx, lbl.sy);
+          }
+        });
+      }
+    }
+  }
+
+  /**
+   * Draws the 3D undulating alien terrain heightfield mesh with slope-based Lambertian lighting,
+   * elevation color ramps, and sculpted diorama edge skirts.
+   */
+          drawTerrainMesh3D(
+    ctx                          ,
+    arena          ,
+    biome            ,
+    floorEdge        
+  )       {
+    const p = this.palette;
+    const cols = this.quality === 'light' ? 10 : 18;
+    const rows = this.quality === 'light' ? 6 : 11;
+    const dx = arena.width / cols;
+    const dy = arena.height / rows;
+
+    // Precompute projected grid vertices
+    const worldGrid           = [];
+    const projGrid                  = [];
+    for (let r = 0; r <= rows; r++) {
+      const wy = r * dy;
+      const wRow         = [];
+      const pRow                = [];
+      for (let c = 0; c <= cols; c++) {
+        const wx = c * dx;
+        const wz = getTerrainHeight(arena, wx, wy);
+        wRow.push({ x: wx, y: wy, z: wz });
+        pRow.push(this.project(wx, wy, wz));
+      }
+      worldGrid.push(wRow);
+      projGrid.push(pRow);
+    }
+
+    // Biome valley -> ridge color palettes
+    let lowRgb                           = [18, 29, 44];
+    let highRgb                           = [56, 86, 118];
+    let edgeStroke = p.gridMinor;
+
+    if (p.themeKey === 'retro') {
+      lowRgb = [6, 26, 14];
+      highRgb = [22, 82, 44];
+      edgeStroke = p.gridMinor;
+    } else if (p.themeKey === 'light') {
+      lowRgb = [212, 222, 234];
+      highRgb = [242, 247, 252];
+      edgeStroke = p.gridMinor;
+    } else if (biome === 'io') {
+      lowRgb = [28, 17, 20];
+      highRgb = [104, 54, 38];
+      edgeStroke = 'rgba(251, 146, 60, 0.13)';
+    } else if (biome === 'ganymede') {
+      lowRgb = [18, 28, 44];
+      highRgb = [64, 84, 114];
+      edgeStroke = 'rgba(148, 163, 184, 0.13)';
+    } else {
+      // Europa glacial ridges
+      lowRgb = [13, 30, 48];
+      highRgb = [54, 98, 136];
+      edgeStroke = 'rgba(125, 211, 252, 0.13)';
+    }
+
+    // Sculpted diorama edge skirts (drawn underneath terrain surface)
+    const skirtRgb = blendRgb(lowRgb, [4, 7, 12], 0.55);
+    const skirtFill = shadeRgb(skirtRgb, 0.72);
+    const drawSkirtStrip = (ptsTop        ) => {
+      for (let i = 0; i < ptsTop.length - 1; i++) {
+        const a = this.project(ptsTop[i].x, ptsTop[i].y, ptsTop[i].z);
+        const b = this.project(ptsTop[i + 1].x, ptsTop[i + 1].y, ptsTop[i + 1].z);
+        const c = this.project(ptsTop[i + 1].x, ptsTop[i + 1].y, -10);
+        const d = this.project(ptsTop[i].x, ptsTop[i].y, -10);
+        if (!a.visible || !b.visible || !c.visible || !d.visible) continue;
+        ctx.fillStyle = skirtFill;
+        ctx.beginPath();
+        ctx.moveTo(a.sx, a.sy);
+        ctx.lineTo(b.sx, b.sy);
+        ctx.lineTo(c.sx, c.sy);
+        ctx.lineTo(d.sx, d.sy);
+        ctx.closePath();
+        ctx.fill();
+      }
+    };
+    // Front/south & side skirts
+    drawSkirtStrip(worldGrid[rows]);
+    drawSkirtStrip(worldGrid[0]);
+    drawSkirtStrip(worldGrid.map((row) => row[0]));
+    drawSkirtStrip(worldGrid.map((row) => row[cols]));
+
+    // Build depth-sorted terrain tiles so tall hills cleanly occlude lower basins behind them!
+    const tiles                                                                                               = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const w0 = worldGrid[r][c];
+        const w1 = worldGrid[r][c + 1];
+        const w2 = worldGrid[r + 1][c + 1];
+        const w3 = worldGrid[r + 1][c];
+        const p0 = projGrid[r][c];
+        const p1 = projGrid[r][c + 1];
+        const p2 = projGrid[r + 1][c + 1];
+        const p3 = projGrid[r + 1][c];
+        if (!p0.visible || !p1.visible || !p2.visible || !p3.visible) continue;
+
+        // Cross product of diagonals (pointing upward +Z)
+        const d1x = w2.x - w0.x;
+        const d1y = w2.y - w0.y;
+        const d1z = w2.z - w0.z;
+        const d2x = w3.x - w1.x;
+        const d2y = w3.y - w1.y;
+        const d2z = w3.z - w1.z;
+        let nx = d2y * d1z - d2z * d1y;
+        let ny = d2z * d1x - d2x * d1z;
+        let nz = d2x * d1y - d2y * d1x;
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        nx /= nl;
+        ny /= nl;
+        nz /= nl;
+        if (nz < 0) {
+          nx = -nx;
+          ny = -ny;
+          nz = -nz;
+        }
+
+        const avgZ = (w0.z + w1.z + w2.z + w3.z) * 0.25;
+        const elevT = Math.max(0, Math.min(1, avgZ / 30));
+        const tileBase = blendRgb(lowRgb, highRgb, elevT);
+        const ndl = Math.max(0, nx * LIGHT_DIR.x + ny * LIGHT_DIR.y + nz * LIGHT_DIR.z);
+        const shade = 0.62 + ndl * 0.52;
+
+        tiles.push({
+          depth: (p0.depth + p1.depth + p2.depth + p3.depth) * 0.25,
+          pts: [p0, p1, p2, p3],
+          fill: shadeRgb(tileBase, shade)
+        });
+      }
+    }
+
+    tiles.sort((a, b) => b.depth - a.depth);
+    ctx.lineWidth = 0.85;
+    ctx.strokeStyle = edgeStroke;
+    for (const tile of tiles) {
+      const [p0, p1, p2, p3] = tile.pts;
+      ctx.fillStyle = tile.fill;
+      ctx.beginPath();
+      ctx.moveTo(p0.sx, p0.sy);
+      ctx.lineTo(p1.sx, p1.sy);
+      ctx.lineTo(p2.sx, p2.sy);
+      ctx.lineTo(p3.sx, p3.sy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Glowing arena perimeter border hugging terrain elevation
+    ctx.save();
+    ctx.strokeStyle = floorEdge;
+    ctx.lineWidth = 2.2;
+    const strokeBorder = (pts               ) => {
+      ctx.beginPath();
+      let started = false;
+      for (const pt of pts) {
+        if (!pt.visible) continue;
+        if (!started) {
+          ctx.moveTo(pt.sx, pt.sy);
+          started = true;
+        } else ctx.lineTo(pt.sx, pt.sy);
+      }
+      ctx.stroke();
+    };
+    strokeBorder(projGrid[0]);
+    strokeBorder(projGrid[rows]);
+    strokeBorder(projGrid.map((row) => row[0]));
+    strokeBorder(projGrid.map((row) => row[cols]));
+    ctx.restore();
+  }
+
+          pushMech3D(
+    queue            ,
+    arena          ,
+    m                  ,
+    stateTime        ,
+    isFocused         
+  )       {
     const p = this.palette;
     const rawBase = m.team === 'player' ? p.playerBase : p.enemyBase;
     const baseRgb = m.hitFlashTimer > 0 ? blendRgb(rawBase, [255, 255, 255], 0.72) : rawBase;
@@ -7099,19 +7845,16 @@ class BattleRenderer3D {
         ? [192, 132, 252]
         : [220, 245, 255];
 
-    let zBase = 0;
-    if (m.jumpTimer > 0) {
-      const u = 1 - m.jumpTimer / 0.44;
-      zBase = Math.max(0, 4 * 46 * u * (1 - u));
-    } else if (m.chassisId === 'hover') {
-      zBase = 5 + Math.sin(stateTime * 7 + m.slotIndex) * 1.8;
-    }
+    const groundZ = getTerrainHeight(arena, m.x, m.y);
+    const hoverBob = m.chassisId === 'hover' && m.jumpTimer <= 0 ? Math.sin(stateTime * 7 + m.slotIndex) * 1.6 : 0;
+    const zBase = m.z + hoverBob;
+    const heightAboveGround = Math.max(0, zBase - groundZ);
 
     const moving = Math.hypot(m.vx, m.vy) > 12 && m.jumpTimer <= 0;
     const stride = moving ? Math.sin(stateTime * 15 + m.slotIndex * 1.7) * 5.5 : 0;
 
-    // Ground shadow + Focus ring + pick target registration
-    const groundProj = this.project(m.x, m.y, 0.5);
+    // Ground shadow + Focus ring draped at exact terrain elevation
+    const groundProj = this.project(m.x, m.y, groundZ + 0.6);
     const torsoProj = this.project(m.x, m.y, zBase + 16);
     if (torsoProj.visible) {
       const rPick = Math.max(14, (CHASSIS_CATALOG[m.chassisId].radius * this.focalLen) / torsoProj.depth);
@@ -7120,7 +7863,7 @@ class BattleRenderer3D {
 
     if (groundProj.visible) {
       const rScreen = Math.max(6, (CHASSIS_CATALOG[m.chassisId].radius * this.focalLen) / groundProj.depth);
-      const shadowScale = Math.max(0.45, 1 - zBase / 95);
+      const shadowScale = Math.max(0.45, 1 - heightAboveGround / 95);
       queue.push({
         depth: groundProj.depth + 28,
         draw: (ctx) => {
@@ -7216,7 +7959,6 @@ class BattleRenderer3D {
   )                                                                               {
     const p = this.palette;
 
-    // Respect retro & light themes while tinting subtly by biome
     if (p.themeKey !== 'dark') {
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       grad.addColorStop(0, p.skyTop);
@@ -7227,7 +7969,6 @@ class BattleRenderer3D {
     }
 
     if (biome === 'io') {
-      // Io Volcanic Foundry: dark obsidian sky -> fiery ember horizon
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       grad.addColorStop(0, '#110608');
       grad.addColorStop(0.58, '#261012');
@@ -7243,11 +7984,10 @@ class BattleRenderer3D {
         ctx.fillStyle = glow;
         ctx.fillRect(0, h * 0.14, w, h * 0.28);
       }
-      return { floorBase: '#1b1315', floorEdge: '#9a3412', highWall: [94, 72, 74] };
+      return { floorBase: '#1b1315', floorEdge: '#c2410c', highWall: [92, 66, 66] };
     }
 
     if (biome === 'ganymede') {
-      // Ganymede Corporate Citadel: deep space steel-navy + giant Jupiter silhouette on horizon!
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       grad.addColorStop(0, '#050914');
       grad.addColorStop(0.65, '#0e1a2e');
@@ -7257,12 +7997,10 @@ class BattleRenderer3D {
 
       if (this.quality === 'high') {
         ctx.save();
-        // Distant stars
         ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
         for (const [sx, sy, sr] of BIOME_STARS_3D) {
           ctx.fillRect(sx * w, sy * h, sr, sr);
         }
-        // Iconic banded Jupiter horizon arc!
         const jx = w * 0.78;
         const jy = h * 0.2;
         const jr = 78;
@@ -7281,10 +8019,9 @@ class BattleRenderer3D {
         ctx.stroke();
         ctx.restore();
       }
-      return { floorBase: '#121b2b', floorEdge: '#475569', highWall: [74, 92, 118] };
+      return { floorBase: '#121b2b', floorEdge: '#64748b', highWall: [84, 102, 126] };
     }
 
-    // Europa Glacial Icefield (default): crisp glacial twilight + stars
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, '#050d1a');
     grad.addColorStop(0.6, '#0d2038');
@@ -7302,7 +8039,7 @@ class BattleRenderer3D {
       }
       ctx.restore();
     }
-    return { floorBase: '#112233', floorEdge: '#38bdf8', highWall: [76, 110, 140] };
+    return { floorBase: '#112233', floorEdge: '#38bdf8', highWall: [88, 136, 174] };
   }
 
          render(state             , overlays                )       {
@@ -7346,67 +8083,22 @@ class BattleRenderer3D {
     // 1. Satellite Biome Backdrop
     const biomeLook = this.drawBiomeBackdrop(ctx, arena.width, arena.height, biome, state.time);
 
-    // 2. Projected 3D Arena Floor Quad & Measurement Grid
-    const floorCorners = [
-      this.project(0, 0, 0),
-      this.project(arena.width, 0, 0),
-      this.project(arena.width, arena.height, 0),
-      this.project(0, arena.height, 0)
-    ];
-    if (floorCorners.every((c) => c.visible)) {
-      ctx.fillStyle = biomeLook.floorBase;
-      ctx.beginPath();
-      ctx.moveTo(floorCorners[0].sx, floorCorners[0].sy);
-      ctx.lineTo(floorCorners[1].sx, floorCorners[1].sy);
-      ctx.lineTo(floorCorners[2].sx, floorCorners[2].sy);
-      ctx.lineTo(floorCorners[3].sx, floorCorners[3].sy);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = biomeLook.floorEdge;
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-    }
+    // 2. Sculpted 3D Undulating Alien Terrain Heightfield Mesh!
+    this.drawTerrainMesh3D(ctx, arena, biome, biomeLook.floorEdge);
 
-    // 3D Floor Grid Lines
-    ctx.lineWidth = 1;
-    const gridStep = this.quality === 'light' ? 80 : 40;
-    for (let x = gridStep; x < arena.width; x += gridStep) {
-      const a = this.project(x, 0, 0);
-      const b = this.project(x, arena.height, 0);
-      if (a.visible && b.visible) {
-        ctx.strokeStyle = x % 120 === 0 ? p.gridMajor : p.gridMinor;
-        ctx.beginPath();
-        ctx.moveTo(a.sx, a.sy);
-        ctx.lineTo(b.sx, b.sy);
-        ctx.stroke();
-      }
-    }
-    for (let y = gridStep; y < arena.height; y += gridStep) {
-      const a = this.project(0, y, 0);
-      const b = this.project(arena.width, y, 0);
-      if (a.visible && b.visible) {
-        ctx.strokeStyle = y % 120 === 0 ? p.gridMajor : p.gridMinor;
-        ctx.beginPath();
-        ctx.moveTo(a.sx, a.sy);
-        ctx.lineTo(b.sx, b.sy);
-        ctx.stroke();
-      }
-    }
-
-    // 3. Floor-projected Sensor Cones, Threat Rings, Mortar Target Zones & Aim Vectors
+    // 3. Terrain-draped Sensor Cones, Threat Rings, Mortar Target Zones & Aim Vectors
     if (focusedMech && overlays.showRadar) {
-      this.drawFloorSensors(ctx, focusedMech, overlays);
+      this.drawFloorSensors(ctx, arena, focusedMech, overlays);
     }
 
-    // Mortar ground impact warning reticles on floor
     for (const proj of state.projectiles) {
       if (proj.kind === 'mortar' && proj.targetX !== undefined && proj.targetY !== undefined) {
-        this.drawGroundCircle(
+        this.drawTerrainCircle(
           ctx,
+          arena,
           proj.targetX,
           proj.targetY,
-          proj.blastRadius ?? 60,
-          1.2,
+          proj.blastRadius ?? 66,
           proj.team === 'player' ? p.warningHex : p.enemyHex,
           0.58,
           true
@@ -7417,8 +8109,8 @@ class BattleRenderer3D {
     if (overlays.showVectors && focusedMech) {
       const { enemy, dist } = selectTargetForMech(focusedMech, state.mechs);
       if (enemy) {
-        const p1 = this.project(focusedMech.x, focusedMech.y, 14);
-        const p2 = this.project(enemy.x, enemy.y, 14);
+        const p1 = this.project(focusedMech.x, focusedMech.y, focusedMech.z + 15);
+        const p2 = this.project(enemy.x, enemy.y, enemy.z + 15);
         if (p1.visible && p2.visible) {
           ctx.save();
           ctx.strokeStyle = p.warningHex;
@@ -7434,7 +8126,9 @@ class BattleRenderer3D {
           ctx.font = '600 12px ui-monospace, Consolas, monospace';
           ctx.fillStyle = p.warningHex;
           ctx.textAlign = 'center';
-          ctx.fillText(`${Math.round(dist)}m`, (p1.sx + p2.sx) / 2, (p1.sy + p2.sy) / 2 - 6);
+          const dz = Math.round(enemy.z - focusedMech.z);
+          const elevTag = Math.abs(dz) >= 4 ? ` (${dz > 0 ? '+' : ''}${dz}m)` : '';
+          ctx.fillText(`${Math.round(dist)}m${elevTag}`, (p1.sx + p2.sx) / 2, (p1.sy + p2.sy) / 2 - 6);
           ctx.restore();
         }
       }
@@ -7443,50 +8137,20 @@ class BattleRenderer3D {
     // 4. Build Z-Sorted 3D Draw Queue
     const queue             = [];
 
-    // 4a. 3D Extruded Obstacles (High walls with armored top cap; Low walls with amber highlight)
+    // 4a. Irregular Low-Poly Alien Rock Formations seated on the heightfield!
     for (const ob of arena.obstacles) {
-      const h = ob.low ? 16 : 46;
       const rgb = ob.low ? p.lowWallBase : biomeLook.highWall;
-      this.pushBox(queue, ob.x + ob.w * 0.5, ob.y + ob.h * 0.5, h * 0.5, ob.w * 0.5, ob.h * 0.5, h * 0.5, 0, rgb, 0.38);
-      if (this.quality === 'high') {
-        // Armored roof cap detail
-        const capRgb = ob.low ? blendRgb(rgb, [30, 34, 42], 0.45) : blendRgb(rgb, [230, 240, 255], 0.2);
-        this.pushBox(
-          queue,
-          ob.x + ob.w * 0.5,
-          ob.y + ob.h * 0.5,
-          h + 1.2,
-          Math.max(4, ob.w * 0.42),
-          Math.max(4, ob.h * 0.42),
-          1.2,
-          0,
-          capRgb,
-          0.25
-        );
-      }
-      if (ob.low) {
-        const lbl = this.project(ob.x + ob.w * 0.5, ob.y + ob.h * 0.5, h + 5);
-        if (lbl.visible) {
-          queue.push({
-            depth: lbl.depth - 5,
-            draw: (c) => {
-              c.font = '700 12px ui-sans-serif, system-ui, sans-serif';
-              c.fillStyle = p.warningHex;
-              c.textAlign = 'center';
-              c.fillText('矮牆', lbl.sx, lbl.sy);
-            }
-          });
-        }
-      }
+      this.pushRockFormation3D(queue, arena, ob, biome, rgb);
     }
 
     // 4b. Destroyed Mech Wrecks & Alive 3D Articulated Mechs
     for (const m of state.mechs) {
       if (!m.alive) {
-        this.pushBox(queue, m.x, m.y, 4, 11, 9, 4, m.angle + 0.4, p.metalDark, 0.45);
-        this.pushBox(queue, m.x + 5, m.y - 4, 3, 5, 4, 2.5, m.angle - 0.7, [90, 55, 48], 0.3);
+        const gZ = getTerrainHeight(arena, m.x, m.y);
+        this.pushBox(queue, m.x, m.y, gZ + 4, 11, 9, 4, m.angle + 0.4, p.metalDark, 0.45);
+        this.pushBox(queue, m.x + 5, m.y - 4, gZ + 3, 5, 4, 2.5, m.angle - 0.7, [90, 55, 48], 0.3);
       } else {
-        this.pushMech3D(queue, m, state.time, focusedMech?.id === m.id);
+        this.pushMech3D(queue, arena, m, state.time, focusedMech?.id === m.id);
       }
     }
 
@@ -7504,26 +8168,14 @@ class BattleRenderer3D {
       return p.warningHex;
     };
 
-    // 4c. 3D Projectiles (Missile arc, EMP orb, High-Arc Mortar soaring over high walls!)
+    // 4c. True 3D Projectiles (using real simulated proj.z!)
     for (const proj of state.projectiles) {
-      let z = 16;
-      if (proj.kind === 'mortar') {
-        const frac = proj.maxLife ? Math.max(0, Math.min(1, 1 - proj.life / proj.maxLife)) : 0.5;
-        z = 16 + Math.sin(frac * Math.PI) * 108; // High ballistic arc soaring above 46m walls!
-      } else if (proj.kind === 'missile') {
-        z = 18 + Math.sin(Math.min(1, (3.1 - proj.life) * 1.1) * Math.PI) * 24;
-      } else if (proj.kind === 'emp') {
-        z = 18 + Math.sin(state.time * 12 + proj.id) * 4;
-      }
-
+      const z = proj.z;
       const head = this.project(proj.x, proj.y, z);
       if (!head.visible) continue;
 
       if (proj.kind === 'mortar') {
-        const trailPts = (proj.trail || []).map((t, idx, arr) => {
-          const tf = proj.maxLife ? Math.max(0, Math.min(1, (idx / Math.max(1, arr.length)) * (1 - proj.life / proj.maxLife))) : 0.4;
-          return this.project(t.x, t.y, 16 + Math.sin(tf * Math.PI) * 104);
-        });
+        const trailPts = (proj.trail || []).map((t) => this.project(t.x, t.y, t.z ?? z));
         queue.push({
           depth: head.depth,
           draw: (c) => {
@@ -7556,7 +8208,7 @@ class BattleRenderer3D {
           }
         });
       } else if (proj.kind === 'emp') {
-        const trailPts = (proj.trail || []).map((t) => this.project(t.x, t.y, 18));
+        const trailPts = (proj.trail || []).map((t) => this.project(t.x, t.y, t.z ?? z));
         const rad = Math.max(4, (7 * this.focalLen) / head.depth);
         queue.push({
           depth: head.depth,
@@ -7596,10 +8248,7 @@ class BattleRenderer3D {
           }
         });
       } else if (proj.kind === 'missile') {
-        const trailPts = (proj.trail || []).map((t, idx, arr) => {
-          const tz = 18 + Math.sin((idx / Math.max(1, arr.length)) * Math.PI) * 20;
-          return this.project(t.x, t.y, tz);
-        });
+        const trailPts = (proj.trail || []).map((t) => this.project(t.x, t.y, t.z ?? z));
         queue.push({
           depth: head.depth,
           draw: (c) => {
@@ -7649,7 +8298,11 @@ class BattleRenderer3D {
           }
         });
       } else {
-        const tail = this.project(proj.x - Math.cos(proj.angle) * 14, proj.y - Math.sin(proj.angle) * 14, z);
+        const tail = this.project(
+          proj.x - (proj.vx / Math.max(1, proj.speed)) * 14,
+          proj.y - (proj.vy / Math.max(1, proj.speed)) * 14,
+          z - (proj.vz / Math.max(1, proj.speed)) * 14
+        );
         queue.push({
           depth: head.depth,
           draw: (c) => {
@@ -7664,10 +8317,10 @@ class BattleRenderer3D {
       }
     }
 
-    // 4d. 3D Sniper Laser Beams, Beam Blade Crescent Slashes & Shockwave Rings
+    // 4d. 3D Sniper Laser Beams (slanted z1 -> z2!), Beam Blade Slashes & Shockwaves
     for (const b of state.beams) {
-      const a = this.project(b.x1, b.y1, b.z);
-      const e = this.project(b.x2, b.y2, b.z);
+      const a = this.project(b.x1, b.y1, b.z1 ?? b.z);
+      const e = this.project(b.x2, b.y2, b.z2 ?? b.z);
       if (!a.visible || !e.visible) continue;
       const alpha = Math.max(0, b.life / b.maxLife);
       const col = colorByKey(b.colorKey);
@@ -7703,11 +8356,12 @@ class BattleRenderer3D {
 
     for (const sl of state.slashes) {
       const alpha = Math.max(0, sl.life / sl.maxLife);
+      const sz = sl.z ?? getTerrainHeight(arena, sl.x, sl.y) + 16;
       const segs = 12;
       const pts                = [];
       for (let i = 0; i <= segs; i++) {
         const ang = sl.angle - sl.arc * 0.5 + (i / segs) * sl.arc;
-        const pt = this.project(sl.x + Math.cos(ang) * sl.radius * 0.85, sl.y + Math.sin(ang) * sl.radius * 0.85, 16);
+        const pt = this.project(sl.x + Math.cos(ang) * sl.radius * 0.85, sl.y + Math.sin(ang) * sl.radius * 0.85, sz);
         if (pt.visible) pts.push(pt);
       }
       if (pts.length > 1) {
@@ -7752,7 +8406,7 @@ class BattleRenderer3D {
     // 4e. 3D Particles & Floating Damage Popups
     for (const pt of state.particles) {
       if (this.quality === 'light' && pt.colorKey === 'smoke') continue;
-      const pz = pt.z ?? 14 + (1 - pt.life / pt.maxLife) * 24;
+      const pz = pt.z ?? getTerrainHeight(arena, pt.x, pt.y) + 14 + (1 - pt.life / pt.maxLife) * 24;
       const pr = this.project(pt.x, pt.y, pz);
       if (!pr.visible) continue;
       const alpha = Math.max(0, pt.life / pt.maxLife);
@@ -7773,7 +8427,7 @@ class BattleRenderer3D {
     }
 
     for (const pop of state.popups) {
-      const pz = 38 + (1 - pop.life / pop.maxLife) * 26;
+      const pz = (pop.z ?? getTerrainHeight(arena, pop.x, pop.y) + 38) + (1 - pop.life / pop.maxLife) * 24;
       const pr = this.project(pop.x, pop.y, pz);
       if (!pr.visible) continue;
       const alpha = Math.max(0, pop.life / pop.maxLife);
@@ -7792,7 +8446,6 @@ class BattleRenderer3D {
       });
     }
 
-    // Painter's Algorithm: draw farthest depth first
     queue.sort((a, b) => b.depth - a.depth);
     for (const item of queue) item.draw(ctx);
 
@@ -7817,7 +8470,6 @@ class BattleRenderer3D {
       ctx.restore();
     }
 
-    // Subtle 3D camera control hint in bottom-left
     ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
     ctx.fillStyle = p.muted;
     ctx.textAlign = 'left';
@@ -7828,7 +8480,6 @@ class BattleRenderer3D {
 
   /**
    * Renders an interactive standalone 3D rotating turntable showcase of a single customized OKE!
-   * Used inside the OKE Garage so players see chassis/weapon/aux/armor upgrades live in 3D.
    */
          renderShowcase(cfg                      , spinAngle        )       {
     const w = 360;
@@ -7858,14 +8509,12 @@ class BattleRenderer3D {
     ctx.save();
     ctx.scale(targetW / w, targetH / h);
 
-    // Hangar backdrop gradient
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, p.skyTop);
     grad.addColorStop(1, p.skyBottom);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Holographic turntable rings
     this.drawGroundCircle(ctx, 0, 0, 32, 0, p.playerHex, 0.55, false);
     this.drawGroundCircle(ctx, 0, 0, 22, 0, p.accentHex, 0.3, true);
 
@@ -7933,18 +8582,57 @@ class BattleRenderer3D {
     ctx.restore();
   }
 
-          drawFloorSensors(ctx                          , mech                  , overlays                )       {
+          drawTerrainCircle(
+    ctx                          ,
+    arena          ,
+    cx        ,
+    cy        ,
+    radius        ,
+    stroke        ,
+    alpha        ,
+    dashed         
+  )       {
+    const segs = 26;
+    ctx.save();
+    ctx.strokeStyle = stroke;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 1.6;
+    if (dashed) ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i <= segs; i++) {
+      const ang = (i / segs) * Math.PI * 2;
+      const vx = cx + Math.cos(ang) * radius;
+      const vy = cy + Math.sin(ang) * radius;
+      const vz = getTerrainHeight(arena, vx, vy) + 1.4;
+      const pt = this.project(vx, vy, vz);
+      if (!pt.visible) continue;
+      if (!started) {
+        ctx.moveTo(pt.sx, pt.sy);
+        started = true;
+      } else ctx.lineTo(pt.sx, pt.sy);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+          drawFloorSensors(
+    ctx                          ,
+    arena          ,
+    mech                  ,
+    overlays                
+  )       {
     const p = this.palette;
 
     const drawRing3D = (radius        , stroke        , alpha        , dashed = true) => {
-      this.drawGroundCircle(ctx, mech.x, mech.y, radius, 1, stroke, alpha, dashed);
+      this.drawTerrainCircle(ctx, arena, mech.x, mech.y, radius, stroke, alpha, dashed);
     };
 
     const drawCone3D = (dir        , fov        , range        , isHit         , isPreview         ) => {
       const offsets                         = { front: 0, right: Math.PI / 2, rear: Math.PI, left: -Math.PI / 2, all: 0 };
       const base = mech.angle + (offsets[dir] ?? 0);
       const half = dir === 'all' ? Math.PI : ((fov * Math.PI) / 180) / 2;
-      const origin = this.project(mech.x, mech.y, 1.5);
+      const origin = this.project(mech.x, mech.y, getTerrainHeight(arena, mech.x, mech.y) + 1.8);
       if (!origin.visible) return;
 
       const segs = 14;
@@ -7953,7 +8641,9 @@ class BattleRenderer3D {
       ctx.moveTo(origin.sx, origin.sy);
       for (let i = 0; i <= segs; i++) {
         const ang = base - half + (i / segs) * (half * 2);
-        const pt = this.project(mech.x + Math.cos(ang) * range, mech.y + Math.sin(ang) * range, 1.5);
+        const vx = mech.x + Math.cos(ang) * range;
+        const vy = mech.y + Math.sin(ang) * range;
+        const pt = this.project(vx, vy, getTerrainHeight(arena, vx, vy) + 1.8);
         if (pt.visible) ctx.lineTo(pt.sx, pt.sy);
       }
       ctx.closePath();
@@ -7991,8 +8681,10 @@ class BattleRenderer3D {
       } else if (sens.kind === 'threat' && overlays.showThreat) {
         drawRing3D(sens.range, sens.hit ? p.enemyHex : p.warningHex, sens.hit ? 0.72 : 0.25, false);
       } else if (sens.kind === 'wall') {
-        const a = this.project(mech.x, mech.y, 6);
-        const b = this.project(mech.x + Math.cos(sens.angle) * sens.range, mech.y + Math.sin(sens.angle) * sens.range, 6);
+        const ex = mech.x + Math.cos(sens.angle) * sens.range;
+        const ey = mech.y + Math.sin(sens.angle) * sens.range;
+        const a = this.project(mech.x, mech.y, mech.z + 6);
+        const b = this.project(ex, ey, getTerrainHeight(arena, ex, ey) + 6);
         if (a.visible && b.visible) {
           ctx.save();
           ctx.strokeStyle = sens.hit ? p.enemyHex : p.muted;
@@ -9390,9 +10082,20 @@ class CampaignPanelController {
             </div>
             ${
               queueHere.length > 0
-                ? `<div class="ch-xs ch-mono ch-muted">生產中：${queueHere
-                    .map((q) => `${camp.models[q.modelId]?.name || 'OKE'}(剩${q.turnsLeft}回合)`)
-                    .join('、')}</div>`
+                ? `<div class="ch-stack-sm" style="gap: 4px;">
+                    ${queueHere
+                      .map((q) => {
+                        const m = camp.models[q.modelId];
+                        const refund = q.paidCost ?? m?.buildCost ?? 0;
+                        return `
+                          <div class="ch-row-between ch-toolbar-sub ch-xs ch-mono" style="padding: 4px 7px;">
+                            <span>• ${m?.name || 'OKE'}（剩 ${q.turnsLeft} 回合）</span>
+                            <button class="ch-btn ch-btn-sm ch-btn-danger camp-cancel-prod" data-oid="${q.id}" title="取消此筆量產並全額退還 ${refund} Cr">✕ 取消 (+${refund} Cr)</button>
+                          </div>
+                        `;
+                      })
+                      .join('')}
+                  </div>`
                 : `<div class="ch-xs ch-muted">完工的新機將自動編入本基地未滿 3 機的小隊，或成立新小隊。</div>`
             }
           </div>
@@ -9494,6 +10197,17 @@ class CampaignPanelController {
         soundSynth.playUiClick();
         this.cb.onCampaignMutated();
         this.render();
+      });
+
+      this.root.querySelectorAll                   ('.camp-cancel-prod').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const oid = btn.dataset.oid || '';
+          const r = cancelProduction(camp, oid);
+          this.flashNotice = r.ok ? `已取消生產排程，全額退還軍費 +${r.refunded} Cr！` : r.error || '取消失敗';
+          soundSynth.playUiClick();
+          this.cb.onCampaignMutated();
+          this.render();
+        });
       });
 
       this.root.querySelectorAll                   ('.camp-repair-btn').forEach((btn) => {
@@ -9895,9 +10609,9 @@ class ChipEditorController {
 
       <div class="ch-card ch-stack">
         <div class="ch-row-between">
-          <strong class="ch-xs">晶片元件庫（全 36 顆繁體中文晶片 · 點擊放入或拖曳至棋盤）</strong>
+          <strong class="ch-xs">晶片元件庫（全 37 顆繁體中文晶片 · 點擊放入或拖曳至棋盤）</strong>
           <div id="edPaletteTabs" class="ch-tabs">
-            <button class="ch-btn ch-btn-sm ch-btn-active" data-cat="all">全部 (35)</button>
+            <button class="ch-btn ch-btn-sm ch-btn-active" data-cat="all">全部 (36)</button>
             <button class="ch-btn ch-btn-sm" data-cat="sensor">偵測判斷</button>
             <button class="ch-btn ch-btn-sm" data-cat="move">移動控制</button>
             <button class="ch-btn ch-btn-sm" data-cat="weapon">武裝與模組</button>
@@ -10548,6 +11262,14 @@ class ChipEditorController {
           ['self_emp', '自身遭 EMP 干擾']
         ]);
         break;
+      case 'SCAN_ELEVATION':
+        addSelect('高度／射角檢查', 'check', [
+          ['in_pitch_arc', '目標在底盤俯仰射角內'],
+          ['higher_than_enemy', '我方高於敵機 (+5m 以上)'],
+          ['lower_than_enemy', '我方低於敵機 (-5m 以下)'],
+          ['on_high_ground', '我方身處高地 (>=14m)']
+        ]);
+        break;
       case 'TOGGLE_SHIELD':
         addSelect('護盾控制', 'mode', [
           ['on', '展開能量護盾（吸收 80% 傷害）'],
@@ -10756,6 +11478,7 @@ class GaragePanelController {
     const aux = AUX_MODULES[auxId] || AUX_MODULES.none;
     const arm = ARMOR_TYPES[armId] || ARMOR_TYPES.standard;
     const eff = computeEffectiveChassisStats(m.chassisId, auxId, armId);
+    const pitch = getWeaponPitchLimits(m.chassisId, m.primaryWeapon);
     const boundProg = programs.find((p) => p.id === m.programId);
     const cpuMismatch = boundProg && CPU_RANK[boundProg.cpuTier] > CPU_RANK[m.cpuTier];
 
@@ -10789,7 +11512,7 @@ class GaragePanelController {
           </label>
 
           <label class="ch-stack-xs">
-            <span class="ch-xs ch-muted">底盤架構（決定裝甲、機動與跳躍能力）</span>
+            <span class="ch-xs ch-muted">底盤架構（決定裝甲、機動、俯仰射角與跳躍能力）</span>
             <select id="garChassis" class="ch-select" style="max-width: 100%;">
               ${Object.values(CHASSIS_CATALOG)
                 .map(
@@ -10799,7 +11522,7 @@ class GaragePanelController {
                 .join('')}
             </select>
           </label>
-          <div class="ch-tip-box ch-xs">${ch.description}（移動方式：${ch.locomotion} · ${ch.canJump ? '支援跳躍越障' : '不可跳躍'}）</div>
+          <div class="ch-tip-box ch-xs">${ch.description}（移動方式：${ch.locomotion} · ${ch.canJump ? '支援跳躍越障' : '不可跳躍'} · 俯仰射角：${pitch.minPitchDeg}° ~ +${pitch.maxPitchDeg}°）</div>
 
           <label class="ch-stack-xs">
             <span class="ch-xs ch-muted">主武器系統（3D 機體外觀即時換裝）</span>
@@ -10897,6 +11620,7 @@ class GaragePanelController {
             ${statBar('橫移機動', eff.strafeSpeed, 220, ' m/s', 'var(--chart-4, #06b6d4)')}
             ${statBar('推進能源 EN / 回復', eff.enMax, 150, ` (+${eff.enRegen}/s)`, 'var(--warning, #f59e0b)')}
             ${statBar('散熱能力', eff.heatCool, 40, ' /s', 'var(--error, #ef4444)')}
+            ${statBar('主砲俯仰射角', pitch.maxPitchDeg - pitch.minPitchDeg, 90, `° (${pitch.minPitchDeg}° ~ +${pitch.maxPitchDeg}°)`, 'var(--primary, #60a5fa)')}
           </div>
 
           <div class="ch-row-between ch-toolbar-sub ch-mono ch-xs">
@@ -11378,10 +12102,10 @@ function mountApp(root             )       {
         <div>
           <div class="ch-row" style="gap: 8px;">
             <h1 class="ch-h1">CARNAGE HEART 繁體中文復刻版</h1>
-            <span class="ch-badge ch-mono">v3.0 · 3D換裝進化＋36晶片＋特裝模組</span>
+            <span class="ch-badge ch-mono">v3.1 · 3D起伏地形＋不規則岩塊＋37晶片</span>
           </div>
           <p class="ch-xs ch-muted" style="margin: 2px 0 0;">
-            3D 裝備即時換裝＆木星衛星地貌 · 36 顆繁中晶片（護盾／ECM／雷射／光束刃／EMP／迫擊砲）· 低配 Windows 60 FPS
+            外星高低起伏地形＆3D俯仰彈道 · 37 顆繁中晶片（含地形與射角）· 兵工廠取消排程全額退費 · 低配 Windows 60 FPS
           </p>
         </div>
 

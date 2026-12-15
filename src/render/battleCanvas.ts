@@ -129,46 +129,101 @@ export class BattleCanvasRenderer {
       bctx.stroke();
     }
 
+    // Topographic elevation contour bands (shows hills & valleys in 2D top-down view!)
+    if (arena.hills && arena.hills.length > 0) {
+      bctx.save();
+      for (const h of arena.hills) {
+        const isHill = h.height > 0;
+        const levels = [0.92, 0.64, 0.36];
+        levels.forEach((sc, idx) => {
+          bctx.beginPath();
+          bctx.ellipse(h.x, h.y, h.radiusX * sc, h.radiusY * sc, 0, 0, Math.PI * 2);
+          bctx.fillStyle = isHill
+            ? c.isLight
+              ? `rgba(56, 189, 248, ${(0.04 + idx * 0.025).toFixed(3)})`
+              : `rgba(125, 211, 252, ${(0.035 + idx * 0.025).toFixed(3)})`
+            : c.isLight
+              ? `rgba(15, 23, 42, ${(0.03 + idx * 0.015).toFixed(3)})`
+              : `rgba(0, 0, 0, ${(0.12 + idx * 0.05).toFixed(3)})`;
+          bctx.fill();
+          bctx.strokeStyle = isHill
+            ? c.isLight
+              ? 'rgba(37, 99, 235, 0.16)'
+              : 'rgba(125, 211, 252, 0.16)'
+            : 'rgba(148, 163, 184, 0.12)';
+          bctx.lineWidth = 1;
+          bctx.setLineDash(isHill ? [] : [4, 4]);
+          bctx.stroke();
+        });
+        bctx.setLineDash([]);
+        bctx.font = '600 10px ui-monospace, Consolas, monospace';
+        bctx.fillStyle = c.muted;
+        bctx.globalAlpha = 0.72;
+        bctx.textAlign = 'center';
+        bctx.fillText(isHill ? `高地 +${h.height}m` : `低谷 ${h.height}m`, h.x, h.y + 3);
+        bctx.globalAlpha = 1;
+      }
+      bctx.restore();
+    }
+
     // Outer frame
     bctx.strokeStyle = c.highCoverStroke;
     bctx.lineWidth = 4;
     bctx.strokeRect(4, 4, arena.width - 8, arena.height - 8);
 
-    // Cover blocks (distinguish High Wall vs Low Jumpable Cover)
+    // Irregular Alien Rock Outcrops (matching 3D 7-sided polygons!)
     for (const ob of arena.obstacles) {
+      const cx = ob.x + ob.w * 0.5;
+      const cy = ob.y + ob.h * 0.5;
+      const rx = ob.w * 0.5;
+      const ry = ob.h * 0.5;
+      const hash = (k: number) => {
+        const v = Math.sin(ob.x * 12.9898 + ob.y * 78.233 + k * 37.719) * 43758.5453;
+        return v - Math.floor(v);
+      };
+      const pts: [number, number][] = [];
+      for (let i = 0; i < 7; i++) {
+        const ang = (i / 7) * Math.PI * 2 + (hash(i + 1) - 0.5) * 0.24;
+        const rm = 0.8 + hash(i + 17) * 0.28;
+        pts.push([cx + Math.cos(ang) * rx * rm, cy + Math.sin(ang) * ry * rm]);
+      }
+
+      bctx.save();
+      bctx.beginPath();
+      bctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) bctx.lineTo(pts[i][0], pts[i][1]);
+      bctx.closePath();
+
       if (ob.low) {
         bctx.fillStyle = c.lowCoverFill;
         bctx.strokeStyle = c.lowCoverStroke;
-        bctx.lineWidth = 1.6;
-        bctx.setLineDash([5, 4]);
-        bctx.fillRect(ob.x, ob.y, ob.w, ob.h);
-        bctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+        bctx.lineWidth = 1.8;
+        bctx.setLineDash([5, 3]);
+        bctx.fill();
+        bctx.stroke();
         bctx.setLineDash([]);
         bctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
         bctx.fillStyle = c.lowCoverStroke;
         bctx.textAlign = 'center';
         bctx.textBaseline = 'middle';
-        bctx.fillText('矮牆', ob.x + ob.w / 2, ob.y + ob.h / 2);
+        bctx.fillText('矮岩', cx, cy);
       } else {
         bctx.fillStyle = c.highCoverFill;
         bctx.strokeStyle = c.highCoverStroke;
         bctx.lineWidth = 2;
-        bctx.fillRect(ob.x, ob.y, ob.w, ob.h);
-        bctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
-        bctx.save();
-        bctx.beginPath();
-        bctx.rect(ob.x, ob.y, ob.w, ob.h);
-        bctx.clip();
+        bctx.fill();
+        bctx.stroke();
+        // Faceted peak lines
         bctx.strokeStyle = c.gridMajor;
         bctx.lineWidth = 1;
-        for (let k = -ob.h; k < ob.w + ob.h; k += 12) {
+        for (const [px, py] of pts) {
           bctx.beginPath();
-          bctx.moveTo(ob.x + k, ob.y);
-          bctx.lineTo(ob.x + k - ob.h, ob.y + ob.h);
+          bctx.moveTo(cx, cy);
+          bctx.lineTo(px, py);
           bctx.stroke();
         }
-        bctx.restore();
       }
+      bctx.restore();
     }
   }
 

@@ -1,4 +1,12 @@
-import { dist2D, hasLineOfSight, normAngle, rayHitsWallOrObstacle } from '../battle/geometry.ts';
+import { getWeaponPitchLimits } from '../battle/chassis.ts';
+import {
+  dist2D,
+  getAimPitchDeg,
+  getTerrainHeight,
+  hasLineOfSight3D,
+  normAngle,
+  rayHitsWallOrObstacle
+} from '../battle/geometry.ts';
 import { SeededRandom } from '../prng.ts';
 import {
   CPU_SPECS,
@@ -268,7 +276,15 @@ export function evaluateChipProgram(
           } else {
             const inAngle = dir === 'all' ? true : Math.abs(normAngle(targetSnap.relAngle - offset)) <= fovRad / 2;
             const losOk = p.requireLOS
-              ? hasLineOfSight(mech.x, mech.y, targetSnap.enemy.x, targetSnap.enemy.y, state.arena.obstacles)
+              ? hasLineOfSight3D(
+                  state.arena,
+                  mech.x,
+                  mech.y,
+                  mech.z + 15,
+                  targetSnap.enemy.x,
+                  targetSnap.enemy.y,
+                  targetSnap.enemy.z + 15
+                )
               : true;
             branchResult = inAngle && losOk;
           }
@@ -334,10 +350,30 @@ export function evaluateChipProgram(
         }
 
         case 'CHECK_LOS': {
-          branchResult = targetSnap.enemy
-            ? hasLineOfSight(mech.x, mech.y, targetSnap.enemy.x, targetSnap.enemy.y, state.arena.obstacles)
-            : false;
-          desc = '查視線';
+          if (!targetSnap.enemy) {
+            branchResult = false;
+          } else {
+            const los3d = hasLineOfSight3D(
+              state.arena,
+              mech.x,
+              mech.y,
+              mech.z + 15,
+              targetSnap.enemy.x,
+              targetSnap.enemy.y,
+              targetSnap.enemy.z + 15
+            );
+            const pitchDeg = getAimPitchDeg(
+              mech.x,
+              mech.y,
+              mech.z + 15,
+              targetSnap.enemy.x,
+              targetSnap.enemy.y,
+              targetSnap.enemy.z + 15
+            );
+            const limits = getWeaponPitchLimits(mech.chassisId, mech.primaryWeapon);
+            branchResult = los3d && pitchDeg >= limits.minPitchDeg && pitchDeg <= limits.maxPitchDeg;
+          }
+          desc = '3D射界';
           nextDir = branchResult ? cell.trueDir || 'NONE' : cell.falseDir || 'NONE';
           break;
         }
@@ -427,6 +463,33 @@ export function evaluateChipProgram(
             branchResult = false;
           }
           desc = `電戰盾況(${def.paramLabel(p)})`;
+          nextDir = branchResult ? cell.trueDir || 'NONE' : cell.falseDir || 'NONE';
+          break;
+        }
+
+        case 'SCAN_ELEVATION': {
+          const chk = String(p.check || 'in_pitch_arc');
+          if (chk === 'on_high_ground') {
+            branchResult = getTerrainHeight(state.arena, mech.x, mech.y) >= 14;
+          } else if (!targetSnap.enemy) {
+            branchResult = false;
+          } else if (chk === 'higher_than_enemy') {
+            branchResult = mech.z > targetSnap.enemy.z + 5;
+          } else if (chk === 'lower_than_enemy') {
+            branchResult = mech.z < targetSnap.enemy.z - 5;
+          } else {
+            const pitchDeg = getAimPitchDeg(
+              mech.x,
+              mech.y,
+              mech.z + 15,
+              targetSnap.enemy.x,
+              targetSnap.enemy.y,
+              targetSnap.enemy.z + 15
+            );
+            const limits = getWeaponPitchLimits(mech.chassisId, mech.primaryWeapon);
+            branchResult = pitchDeg >= limits.minPitchDeg && pitchDeg <= limits.maxPitchDeg;
+          }
+          desc = `高地射角(${def.paramLabel(p)})`;
           nextDir = branchResult ? cell.trueDir || 'NONE' : cell.falseDir || 'NONE';
           break;
         }

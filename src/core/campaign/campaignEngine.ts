@@ -17,6 +17,7 @@ export interface ProductionOrder {
   modelId: string;
   turnsLeft: number;
   targetNodeId: string;
+  paidCost?: number;
 }
 
 export interface NodeRuntimeState {
@@ -242,12 +243,30 @@ export function queueProduction(
     id: `prod_${state.nextUid++}`,
     modelId,
     turnsLeft: model.buildTurns,
-    targetNodeId
+    targetNodeId,
+    paidCost: model.buildCost
   });
   state.logs.unshift(
     `[工廠排程] ${JUPITER_NODE_MAP[targetNodeId].name} 開始量產「${model.name}」（-${model.buildCost} Cr，剩餘 ${model.buildTurns} 回合）。`
   );
   return { ok: true };
+}
+
+export function cancelProduction(
+  state: CampaignState,
+  orderId: string
+): { ok: boolean; refunded: number; error?: string } {
+  const idx = state.productionQueue.findIndex((o) => o.id === orderId);
+  if (idx < 0) return { ok: false, refunded: 0, error: '找不到指定的生產排程。' };
+  const [order] = state.productionQueue.splice(idx, 1);
+  const model = state.models[order.modelId];
+  const refund = order.paidCost ?? model?.buildCost ?? 0;
+  state.credits += refund;
+  const nodeName = JUPITER_NODE_MAP[order.targetNodeId]?.name || '兵工廠';
+  state.logs.unshift(
+    `[取消排程] 已取消 ${nodeName} 的「${model?.name || 'OKE'}」量產訂單，全額退還 +${refund} Cr。`
+  );
+  return { ok: true, refunded: refund };
 }
 
 export function repairSquadInstant(state: CampaignState, squadId: string): { ok: boolean; cost: number; error?: string } {

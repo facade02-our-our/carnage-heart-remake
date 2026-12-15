@@ -46,10 +46,10 @@ export function mountApp(root: HTMLElement): void {
         <div>
           <div class="ch-row" style="gap: 8px;">
             <h1 class="ch-h1">CARNAGE HEART 繁體中文復刻版</h1>
-            <span class="ch-badge ch-mono">v3.0 · 3D換裝進化＋36晶片＋特裝模組</span>
+            <span class="ch-badge ch-mono">v3.1 · 3D起伏地形＋不規則岩塊＋37晶片</span>
           </div>
           <p class="ch-xs ch-muted" style="margin: 2px 0 0;">
-            3D 裝備即時換裝＆木星衛星地貌 · 36 顆繁中晶片（護盾／ECM／雷射／光束刃／EMP／迫擊砲）· 低配 Windows 60 FPS
+            外星高低起伏地形＆3D俯仰彈道 · 37 顆繁中晶片（含地形與射角）· 兵工廠取消排程全額退費 · 低配 Windows 60 FPS
           </p>
         </div>
 

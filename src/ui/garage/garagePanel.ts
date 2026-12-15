@@ -6,7 +6,8 @@ import {
   SECONDARY_WEAPONS,
   calculateModelCost,
   computeEffectiveChassisStats,
-  createModelBlueprint
+  createModelBlueprint,
+  getWeaponPitchLimits
 } from '../../core/battle/chassis.ts';
 import type { CampaignState } from '../../core/campaign/campaignEngine.ts';
 import {
@@ -160,6 +161,7 @@ export class GaragePanelController {
     const aux = AUX_MODULES[auxId] || AUX_MODULES.none;
     const arm = ARMOR_TYPES[armId] || ARMOR_TYPES.standard;
     const eff = computeEffectiveChassisStats(m.chassisId, auxId, armId);
+    const pitch = getWeaponPitchLimits(m.chassisId, m.primaryWeapon);
     const boundProg = programs.find((p) => p.id === m.programId);
     const cpuMismatch = boundProg && CPU_RANK[boundProg.cpuTier] > CPU_RANK[m.cpuTier];
 
@@ -193,7 +195,7 @@ export class GaragePanelController {
           </label>
 
           <label class="ch-stack-xs">
-            <span class="ch-xs ch-muted">底盤架構（決定裝甲、機動與跳躍能力）</span>
+            <span class="ch-xs ch-muted">底盤架構（決定裝甲、機動、俯仰射角與跳躍能力）</span>
             <select id="garChassis" class="ch-select" style="max-width: 100%;">
               ${Object.values(CHASSIS_CATALOG)
                 .map(
@@ -203,7 +205,7 @@ export class GaragePanelController {
                 .join('')}
             </select>
           </label>
-          <div class="ch-tip-box ch-xs">${ch.description}（移動方式：${ch.locomotion} · ${ch.canJump ? '支援跳躍越障' : '不可跳躍'}）</div>
+          <div class="ch-tip-box ch-xs">${ch.description}（移動方式：${ch.locomotion} · ${ch.canJump ? '支援跳躍越障' : '不可跳躍'} · 俯仰射角：${pitch.minPitchDeg}° ~ +${pitch.maxPitchDeg}°）</div>
 
           <label class="ch-stack-xs">
             <span class="ch-xs ch-muted">主武器系統（3D 機體外觀即時換裝）</span>
@@ -301,6 +303,7 @@ export class GaragePanelController {
             ${statBar('橫移機動', eff.strafeSpeed, 220, ' m/s', 'var(--chart-4, #06b6d4)')}
             ${statBar('推進能源 EN / 回復', eff.enMax, 150, ` (+${eff.enRegen}/s)`, 'var(--warning, #f59e0b)')}
             ${statBar('散熱能力', eff.heatCool, 40, ' /s', 'var(--error, #ef4444)')}
+            ${statBar('主砲俯仰射角', pitch.maxPitchDeg - pitch.minPitchDeg, 90, `° (${pitch.minPitchDeg}° ~ +${pitch.maxPitchDeg}°)`, 'var(--primary, #60a5fa)')}
           </div>
 
           <div class="ch-row-between ch-toolbar-sub ch-mono ch-xs">

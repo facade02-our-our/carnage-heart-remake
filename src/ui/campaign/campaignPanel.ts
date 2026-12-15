@@ -2,6 +2,7 @@ import { CHASSIS_CATALOG } from '../../core/battle/chassis.ts';
 import {
   buildEncounterForAttack,
   canBuildAtNode,
+  cancelProduction,
   endCampaignTurn,
   getOwnedCount,
   getPlayerTurnIncome,
@@ -276,9 +277,20 @@ export class CampaignPanelController {
             </div>
             ${
               queueHere.length > 0
-                ? `<div class="ch-xs ch-mono ch-muted">生產中：${queueHere
-                    .map((q) => `${camp.models[q.modelId]?.name || 'OKE'}(剩${q.turnsLeft}回合)`)
-                    .join('、')}</div>`
+                ? `<div class="ch-stack-sm" style="gap: 4px;">
+                    ${queueHere
+                      .map((q) => {
+                        const m = camp.models[q.modelId];
+                        const refund = q.paidCost ?? m?.buildCost ?? 0;
+                        return `
+                          <div class="ch-row-between ch-toolbar-sub ch-xs ch-mono" style="padding: 4px 7px;">
+                            <span>• ${m?.name || 'OKE'}（剩 ${q.turnsLeft} 回合）</span>
+                            <button class="ch-btn ch-btn-sm ch-btn-danger camp-cancel-prod" data-oid="${q.id}" title="取消此筆量產並全額退還 ${refund} Cr">✕ 取消 (+${refund} Cr)</button>
+                          </div>
+                        `;
+                      })
+                      .join('')}
+                  </div>`
                 : `<div class="ch-xs ch-muted">完工的新機將自動編入本基地未滿 3 機的小隊，或成立新小隊。</div>`
             }
           </div>
@@ -380,6 +392,17 @@ export class CampaignPanelController {
         soundSynth.playUiClick();
         this.cb.onCampaignMutated();
         this.render();
+      });
+
+      this.root.querySelectorAll<HTMLButtonElement>('.camp-cancel-prod').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const oid = btn.dataset.oid || '';
+          const r = cancelProduction(camp, oid);
+          this.flashNotice = r.ok ? `已取消生產排程，全額退還軍費 +${r.refunded} Cr！` : r.error || '取消失敗';
+          soundSynth.playUiClick();
+          this.cb.onCampaignMutated();
+          this.render();
+        });
       });
 
       this.root.querySelectorAll<HTMLButtonElement>('.camp-repair-btn').forEach((btn) => {

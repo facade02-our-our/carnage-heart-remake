@@ -57,7 +57,7 @@ export type ChipType =
   | 'CALL_SUB'
   | 'FLAG_SET'
   | 'FLAG_CHECK'
-  // Sensors & Conditions (12)
+  // Sensors & Conditions (13)
   | 'SCAN_ANGLE'
   | 'SCAN_DIST'
   | 'SCAN_CONE'
@@ -70,6 +70,7 @@ export type ChipType =
   | 'ALLY_STAT'
   | 'SCAN_COVER'
   | 'SCAN_STATUS'
+  | 'SCAN_ELEVATION'
   // Target & Movement (6)
   | 'TARGET_LOCK'
   | 'MOVE_FWD'
@@ -153,6 +154,8 @@ export interface ChassisDef {
   heatCool: number;
   dashSpeed: number;
   stability: number; // Reduces spread & recoil
+  minPitchDeg: number; // Negative = gun depression limit
+  maxPitchDeg: number; // Positive = gun elevation limit
   description: string;
 }
 
@@ -175,8 +178,17 @@ export interface ObstacleRect {
   y: number;
   w: number;
   h: number;
-  /** Low cover can be vaulted over with JUMP_JET; high walls block everything. */
+  /** Low rock mound can be vaulted over with JUMP_JET or shot over from high ground; high crags block everything. */
   low?: boolean;
+}
+
+export interface TerrainHill {
+  x: number;
+  y: number;
+  radiusX: number;
+  radiusY: number;
+  /** Positive = ridge/hill, negative = crater/valley. */
+  height: number;
 }
 
 export interface SpawnPoint {
@@ -191,6 +203,7 @@ export interface ArenaDef {
   biome?: ArenaBiome;
   width: number;
   height: number;
+  hills?: TerrainHill[];
   obstacles: ObstacleRect[];
   playerSpawns: SpawnPoint[];
   enemySpawns: SpawnPoint[];
@@ -245,6 +258,7 @@ export interface MechRuntimeState {
   armorType: ArmorTypeId;
   x: number;
   y: number;
+  z: number;
   vx: number;
   vy: number;
   angle: number;
@@ -306,8 +320,10 @@ export interface Projectile {
   ownerId: string;
   x: number;
   y: number;
+  z: number;
   vx: number;
   vy: number;
+  vz: number;
   speed: number;
   angle: number;
   turnRate: number;
@@ -315,13 +331,15 @@ export interface Projectile {
   radius: number;
   life: number;
   maxLife?: number;
+  startZ?: number;
+  endZ?: number;
   targetId: string | null;
   highAltitude?: boolean;
   empHeat?: number;
   blastRadius?: number;
   targetX?: number;
   targetY?: number;
-  trail?: { x: number; y: number }[];
+  trail?: { x: number; y: number; z?: number }[];
 }
 
 export interface BattleParticle {
@@ -340,6 +358,7 @@ export interface BattleParticle {
 export interface DamagePopup {
   x: number;
   y: number;
+  z?: number;
   text: string;
   life: number;
   maxLife: number;
@@ -349,8 +368,10 @@ export interface DamagePopup {
 export interface BeamEffect {
   x1: number;
   y1: number;
+  z1?: number;
   x2: number;
   y2: number;
+  z2?: number;
   z: number;
   colorKey: string;
   width: number;
@@ -361,6 +382,7 @@ export interface BeamEffect {
 export interface SlashEffect {
   x: number;
   y: number;
+  z?: number;
   angle: number;
   radius: number;
   arc: number;

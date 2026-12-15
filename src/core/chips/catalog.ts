@@ -147,12 +147,12 @@ export const CHIP_CATALOG: Record<ChipType, ChipDef> = {
     }
   },
   CHECK_LOS: {
-    type: 'CHECK_LOS', name: '掩體視線', en: 'LINE OF SIGHT', short: '查視線',
+    type: 'CHECK_LOS', name: '掩體與射界', en: '3D LINE OF SIGHT', short: '查射界',
     cat: 'sensor', catLabel: '偵測判斷', branch: true,
-    desc: '檢查我方與鎖定目標之間是否暢通無掩體遮擋：視線暢通走「是」，被牆擋住走「否」。',
-    tip: '被掩體擋住時別浪費子彈！把「否」接到側向橫移，或直接改射「曲射迫擊砲」越牆轟炸！',
+    desc: '進行 3D 地形山坡、岩塊遮擋與底盤俯仰射角檢查：視線暢通且在射角內走「是」，被山坡／岩石擋住或超出俯仰角走「否」。',
+    tip: '被山坡或岩石擋住時把「否」接到側橫移或「曲射迫擊砲」，重戰車俯角不足時也能自動繞位！',
     defaultParams: () => ({}),
-    paramLabel: () => '視線暢通?'
+    paramLabel: () => '3D射界通?'
   },
   ENEMY_STAT: {
     type: 'ENEMY_STAT', name: '敵方狀態', en: 'ENEMY STAT', short: '敵狀態',
@@ -186,8 +186,8 @@ export const CHIP_CATALOG: Record<ChipType, ChipDef> = {
   SCAN_COVER: {
     type: 'SCAN_COVER', name: '掩體偵測', en: 'COVER SCAN', short: '掃掩體',
     cat: 'sensor', catLabel: '偵測判斷', branch: true,
-    desc: '偵測機體周圍指定半徑內是否存在高牆或矮牆掩體，用來判斷地形優勢。',
-    tip: '狙擊機與迫擊砲機可依掩體位置調整走位；近戰刺客發現身旁有掩體時可藉機跳躍繞背！',
+    desc: '偵測機體周圍指定半徑內是否存在高岩壁或矮岩丘掩體，用來判斷地形優勢。',
+    tip: '狙擊機與迫擊砲機可依掩體位置調整走位；近戰刺客發現身旁有岩丘時可藉機跳躍繞背！',
     defaultParams: () => ({ range: 120 }),
     paramLabel: (p) => `掩體<${p.range}m`
   },
@@ -205,6 +205,20 @@ export const CHIP_CATALOG: Record<ChipType, ChipDef> = {
         enemy_jammed: '敵受擾?',
         self_emp: '自受EMP?'
       }[String(p.check)] || 'ECM就緒?')
+  },
+  SCAN_ELEVATION: {
+    type: 'SCAN_ELEVATION', name: '地形與射角', en: 'ELEVATION / ARC', short: '高地射角',
+    cat: 'sensor', catLabel: '偵測判斷', branch: true,
+    desc: '偵測外星地形高低差與底盤俯仰射角：是否高於敵機、低於敵機、身處高坡，或敵機是否落在本機俯仰射角範圍內！',
+    tip: '履帶重戰車俯角較小（-11°），檢查「在射角內?」走「否」時改射飛彈／迫擊砲或倒退拉平角度！',
+    defaultParams: () => ({ check: 'in_pitch_arc' }),
+    paramLabel: (p) =>
+      ({
+        in_pitch_arc: '在射角內?',
+        higher_than_enemy: '高於敵機?',
+        lower_than_enemy: '低於敵機?',
+        on_high_ground: '身處高地?'
+      }[String(p.check)] || '在射角內?')
   },
 
   // =========================================================================

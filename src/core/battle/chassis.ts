@@ -30,7 +30,9 @@ export const CHASSIS_CATALOG: Record<ChassisId, ChassisDef> = {
     heatCool: 22,
     dashSpeed: 420,
     stability: 0.9,
-    description: '高機動、可跳躍越障且造價親民，適合量產狼群戰術、光束刃刺客或散彈繞背。'
+    minPitchDeg: -28,
+    maxPitchDeg: 32,
+    description: '高機動、可跳躍越障且造價親民，雙臂俯仰射角靈活（-28°~+32°），適合搶高地或光束刃繞背。'
   },
   balanced: {
     id: 'balanced',
@@ -51,7 +53,9 @@ export const CHASSIS_CATALOG: Record<ChassisId, ChassisDef> = {
     heatCool: 21,
     dashSpeed: 360,
     stability: 1.0,
-    description: '火力、裝甲、機動最均衡的主力萬用機，支援跳躍推進，適合擔任小隊中堅。'
+    minPitchDeg: -26,
+    maxPitchDeg: 30,
+    description: '火力、裝甲、機動最均衡的主力萬用機，支援跳躍與良好俯仰射角（-26°~+30°）。'
   },
   hover: {
     id: 'hover',
@@ -72,7 +76,9 @@ export const CHASSIS_CATALOG: Record<ChassisId, ChassisDef> = {
     heatCool: 20,
     dashSpeed: 400,
     stability: 0.95,
-    description: '橫移速度冠絕全場的風箏王者，無法跳躍越障但極難被直射砲火命中。'
+    minPitchDeg: -18,
+    maxPitchDeg: 24,
+    description: '橫移速度冠絕全場且上坡幾乎不掉速！俯仰角中等（-18°~+24°），適合山谷高速繞側風箏。'
   },
   quad: {
     id: 'quad',
@@ -93,7 +99,9 @@ export const CHASSIS_CATALOG: Record<ChassisId, ChassisDef> = {
     heatCool: 25,
     dashSpeed: 310,
     stability: 1.25,
-    description: '射擊穩定度極高、邊走邊射精準度佳，適合搭載狙擊雷射、電漿砲與曲射迫擊砲。'
+    minPitchDeg: -36,
+    maxPitchDeg: 38,
+    description: '擁有全場最廣俯仰射角（-36°~+38°）與極高射擊穩定度，天生的制高點狙擊與山坡架砲王者！'
   },
   heavy: {
     id: 'heavy',
@@ -114,7 +122,9 @@ export const CHASSIS_CATALOG: Record<ChassisId, ChassisDef> = {
     heatCool: 28,
     dashSpeed: 270,
     stability: 1.35,
-    description: '最高裝甲與散熱上限的重裝戰車型 OKE，搭配能量護盾或迫擊砲能構成銅牆鐵壁。'
+    minPitchDeg: -11,
+    maxPitchDeg: 22,
+    description: '最高裝甲與散熱的重戰車底盤；低矮砲塔俯角受限（-11°~+22°），平緩陣地正面壓制力無人能敵。'
   }
 };
 
@@ -486,6 +496,18 @@ export function computeEffectiveChassisStats(
     enRegen: Number((ch.enRegen * aux.enRegenMult).toFixed(1)),
     heatCool: Number((ch.heatCool * aux.heatCoolMult).toFixed(1)),
     shieldMax: aux.shieldMax
+  };
+}
+
+export function getWeaponPitchLimits(
+  chassisId: ChassisId,
+  primaryWeapon: PrimaryWeaponId
+): { minPitchDeg: number; maxPitchDeg: number } {
+  const ch = CHASSIS_CATALOG[chassisId];
+  const bonus = primaryWeapon === 'shotgun' || primaryWeapon === 'blade' ? 6 : 0;
+  return {
+    minPitchDeg: ch.minPitchDeg - bonus,
+    maxPitchDeg: ch.maxPitchDeg + bonus
   };
 }
 

@@ -261,9 +261,9 @@ export class ChipEditorController {
 
       <div class="ch-card ch-stack">
         <div class="ch-row-between">
-          <strong class="ch-xs">晶片元件庫（全 36 顆繁體中文晶片 · 點擊放入或拖曳至棋盤）</strong>
+          <strong class="ch-xs">晶片元件庫（全 37 顆繁體中文晶片 · 點擊放入或拖曳至棋盤）</strong>
           <div id="edPaletteTabs" class="ch-tabs">
-            <button class="ch-btn ch-btn-sm ch-btn-active" data-cat="all">全部 (35)</button>
+            <button class="ch-btn ch-btn-sm ch-btn-active" data-cat="all">全部 (36)</button>
             <button class="ch-btn ch-btn-sm" data-cat="sensor">偵測判斷</button>
             <button class="ch-btn ch-btn-sm" data-cat="move">移動控制</button>
             <button class="ch-btn ch-btn-sm" data-cat="weapon">武裝與模組</button>
@@ -912,6 +912,14 @@ export class ChipEditorController {
           ['enemy_shield_on', '敵機護盾展開中'],
           ['enemy_jammed', '敵機遭 EMP 干擾'],
           ['self_emp', '自身遭 EMP 干擾']
+        ]);
+        break;
+      case 'SCAN_ELEVATION':
+        addSelect('高度／射角檢查', 'check', [
+          ['in_pitch_arc', '目標在底盤俯仰射角內'],
+          ['higher_than_enemy', '我方高於敵機 (+5m 以上)'],
+          ['lower_than_enemy', '我方低於敵機 (-5m 以下)'],
+          ['on_high_ground', '我方身處高地 (>=14m)']
         ]);
         break;
       case 'TOGGLE_SHIELD':

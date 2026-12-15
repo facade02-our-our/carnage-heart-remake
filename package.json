@@ -1,9 +1,9 @@
 {
   "name": "carnage-heart-remake",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "type": "module",
-  "description": "《Carnage Heart》繁體中文復刻版 — 輕量 2D 俯視戰術 OKE 晶片編程對戰與木星衛星大戰略遊戲",
+  "description": "《Carnage Heart》繁體中文復刻版 — 3D 起伏地形＆俯仰彈道 OKE 晶片編程對戰與木星衛星大戰略遊戲",
   "scripts": {
     "test": "node --test tests/core.test.ts",
     "build:offline": "node scripts/build-offline.mjs",

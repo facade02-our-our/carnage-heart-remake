@@ -8,7 +8,8 @@ import {
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
   calculateModelCost,
-  computeEffectiveChassisStats
+  computeEffectiveChassisStats,
+  getWeaponPitchLimits
 } from '../src/core/battle/chassis.ts';
 import {
   BattleSimulation,
@@ -16,8 +17,10 @@ import {
   autoResolveBattle,
   type MechSpawnConfig
 } from '../src/core/battle/engine.ts';
+import { getTerrainHeight, hasLineOfSight3D } from '../src/core/battle/geometry.ts';
 import {
   buildEncounterForAttack,
+  cancelProduction,
   createNewCampaign,
   endCampaignTurn,
   getOwnedCount,
@@ -39,9 +42,9 @@ import { SeededRandom } from '../src/core/prng.ts';
 import { TUTORIAL_LESSONS } from '../src/core/tutorial/lessons.ts';
 import { convertProgramCpuTier } from '../src/ui/storage.ts';
 
-describe('Carnage Heart Core Engine (M1-v3.0)', () => {
-  it('defines all 36 chips with Traditional Chinese metadata', () => {
-    assert.equal(ALL_CHIP_TYPES.length, 36);
+describe('Carnage Heart Core Engine (M1-v3.1)', () => {
+  it('defines all 37 chips with Traditional Chinese metadata', () => {
+    assert.equal(ALL_CHIP_TYPES.length, 37);
     for (const type of ALL_CHIP_TYPES) {
       const def = CHIP_CATALOG[type];
       assert.ok(def.name.length > 0);
@@ -283,6 +286,99 @@ describe('Carnage Heart Core Engine (M1-v3.0)', () => {
     assert.deepEqual(rA, rB);
     assert.equal(rA.winner, 'player');
   });
+
+  it('verifies v3.1 undulating terrain, 3D LOS, chassis pitch arc limits, hillside blocking, and SCAN_ELEVATION chip', () => {
+    // 1. All 4 arenas expose smooth undulating heightfields
+    for (const arena of Object.values(ARENA_CATALOG)) {
+      assert.ok(arena.hills && arena.hills.length >= 2, `${arena.id} should define terrain hills`);
+      const hCenter = getTerrainHeight(arena, arena.width / 2, arena.height / 2);
+      assert.ok(hCenter >= 0 && hCenter <= 40);
+    }
+
+    // 2. Chassis + weapon pitch limits: Quad Spider has much steeper gun depression than Heavy Tank
+    const tankPitch = getWeaponPitchLimits('heavy', 'plasma');
+    const quadPitch = getWeaponPitchLimits('quad', 'plasma');
+    const sgBonus = getWeaponPitchLimits('heavy', 'shotgun');
+    assert.ok(quadPitch.minPitchDeg < tankPitch.minPitchDeg - 15, 'Quad must have far better depression than Heavy Tank');
+    assert.ok(sgBonus.maxPitchDeg > tankPitch.maxPitchDeg, 'Shotgun/Blade mount should grant extra pitch freedom');
+
+    // 3. Steep synthetic hill tests 3D LOS, hillside shot impact, and SCAN_ELEVATION pitch arc
+    const ridgeArena = {
+      id: 'test_ridge',
+      name: 'Test Ridge',
+      description: 'Synthetic steep ridge test arena',
+      biome: 'io' as const,
+      width: 800,
+      height: 500,
+      hills: [{ x: 400, y: 250, radiusX: 90, radiusY: 160, height: 32 }],
+      obstacles: [],
+      playerSpawns: [{ x: 180, y: 250, angle: 0 }],
+      enemySpawns: [{ x: 620, y: 250, angle: Math.PI }]
+    };
+    const zPeak = getTerrainHeight(ridgeArena, 400, 250);
+    const zLow = getTerrainHeight(ridgeArena, 240, 250);
+    assert.ok(zPeak > zLow + 22, 'Ridge center should rise sharply above low ground');
+    assert.equal(hasLineOfSight3D(ridgeArena, 240, 250, zLow + 14, 560, 250, zLow + 14), false, 'Hill ridge must block flat 3D LOS');
+    assert.equal(hasLineOfSight3D(ridgeArena, 400, 250, zPeak + 14, 480, 250, getTerrainHeight(ridgeArena, 480, 250) + 14), true, 'Crest looking downhill should have clear 3D LOS');
+
+    // 4. SCAN_ELEVATION differentiates Heavy Tank (-11 deg depression) vs Quad (-36 deg depression) firing steeply downhill
+    const elevProg = createEmptyProgram('elev_test', 'Elev', 'basic');
+    elevProg.mainGrid[0][0] = cellSpec('START', {}, { o: 'R' });
+    elevProg.mainGrid[0][1] = cellSpec('SCAN_ELEVATION', { check: 'in_pitch_arc' }, { t: 'R', f: 'D' });
+    elevProg.mainGrid[0][2] = cellSpec('FIRE_MG', {}, { o: 'NONE' });
+    elevProg.mainGrid[1][1] = cellSpec('MOVE_FWD', { dir: 'back' }, { o: 'NONE' });
+
+    const simTank = new BattleSimulation(
+      ridgeArena,
+      [{ id: 'p1', name: 'Tank', team: 'player', chassisId: 'heavy', primaryWeapon: 'mg', secondaryWeapon: 'none', program: elevProg }],
+      [{ id: 'e1', name: 'LowTarget', team: 'enemy', chassisId: 'light', primaryWeapon: 'mg', secondaryWeapon: 'none', program: createEmptyProgram('d', 'D', 'basic') }],
+      505
+    );
+    simTank.state.mechs[0].x = 400;
+    simTank.state.mechs[0].y = 250;
+    simTank.state.mechs[0].z = getTerrainHeight(ridgeArena, 400, 250);
+    simTank.state.mechs[1].x = 490; // ~90m away, ~26m lower => ~-16 deg pitch (exceeds Heavy -11 deg!)
+    simTank.state.mechs[1].y = 250;
+    simTank.state.mechs[1].z = getTerrainHeight(ridgeArena, 490, 250);
+    evaluateChipProgram(simTank.state.mechs[0], simTank.state, new SeededRandom(505));
+    assert.equal(simTank.state.mechs[0].intent.fireMG, false, 'Heavy Tank should fail in_pitch_arc on steep downhill');
+    assert.equal(simTank.state.mechs[0].intent.moveFwd, -1);
+
+    const simQuad = new BattleSimulation(
+      ridgeArena,
+      [{ id: 'p1', name: 'Quad', team: 'player', chassisId: 'quad', primaryWeapon: 'mg', secondaryWeapon: 'none', program: elevProg }],
+      [{ id: 'e1', name: 'LowTarget', team: 'enemy', chassisId: 'light', primaryWeapon: 'mg', secondaryWeapon: 'none', program: createEmptyProgram('d', 'D', 'basic') }],
+      505
+    );
+    simQuad.state.mechs[0].x = 400;
+    simQuad.state.mechs[0].y = 250;
+    simQuad.state.mechs[0].z = getTerrainHeight(ridgeArena, 400, 250);
+    simQuad.state.mechs[1].x = 490;
+    simQuad.state.mechs[1].y = 250;
+    simQuad.state.mechs[1].z = getTerrainHeight(ridgeArena, 490, 250);
+    evaluateChipProgram(simQuad.state.mechs[0], simQuad.state, new SeededRandom(505));
+    assert.equal(simQuad.state.mechs[0].intent.fireMG, true, 'Quad Spider should pass in_pitch_arc on steep downhill');
+
+    // 5. Flat shot across ridge hits the hillside instead of teleporting through terrain
+    const shootProg = createEmptyProgram('sh_ridge', 'Shoot', 'basic');
+    shootProg.mainGrid[0][0] = cellSpec('START', {}, { o: 'R' });
+    shootProg.mainGrid[0][1] = cellSpec('TURN', { mode: 'aim' }, { o: 'R' });
+    shootProg.mainGrid[0][2] = cellSpec('FIRE_MG', {}, { o: 'NONE' });
+    const simHillBlock = new BattleSimulation(
+      ridgeArena,
+      [{ id: 'p1', name: 'Shooter', team: 'player', chassisId: 'balanced', primaryWeapon: 'mg', secondaryWeapon: 'none', program: shootProg }],
+      [{ id: 'e1', name: 'BehindRidge', team: 'enemy', chassisId: 'balanced', primaryWeapon: 'mg', secondaryWeapon: 'none', program: createEmptyProgram('d', 'D', 'basic') }],
+      606
+    );
+    simHillBlock.state.mechs[0].x = 240;
+    simHillBlock.state.mechs[0].y = 250;
+    simHillBlock.state.mechs[0].z = getTerrainHeight(ridgeArena, 240, 250);
+    simHillBlock.state.mechs[1].x = 560;
+    simHillBlock.state.mechs[1].y = 250;
+    simHillBlock.state.mechs[1].z = getTerrainHeight(ridgeArena, 560, 250);
+    for (let i = 0; i < 60; i++) simHillBlock.step(FIXED_PHYSICS_DT);
+    assert.equal(simHillBlock.state.mechs[1].hp, simHillBlock.state.mechs[1].maxHp, 'Intervening terrain hill must block flat MG projectiles');
+  });
 });
 
 describe('Jupiter Grand Strategy Campaign & 5-Lesson Tutorial (M3-M4)', () => {
@@ -301,12 +397,36 @@ describe('Jupiter Grand Strategy Campaign & 5-Lesson Tutorial (M3-M4)', () => {
     }
   });
 
-  it('runs campaign production, free drills, real capture battles, and turn economy accurately', () => {
+  it('runs campaign production, cancellation with 100% refund, free drills, real capture battles, and turn economy accurately', () => {
     const camp = createNewCampaign();
     assert.equal(getOwnedCount(camp), 1);
     const startCredits = camp.credits;
 
-    // Queue a cheap light OKE (800 Cr, 1 turn) at Europa HQ
+    // Queue a cheap light OKE (800 Cr, 1 turn) at Europa HQ and verify cancelProduction 100% refund
+    const qCancelTest = queueProduction(camp, 'model_light_std', 'europa_hq');
+    assert.equal(qCancelTest.ok, true);
+    assert.equal(camp.credits, startCredits - 800);
+    assert.equal(camp.productionQueue.length, 1);
+    const orderId = camp.productionQueue[0].id;
+    const cancelRes = cancelProduction(camp, orderId);
+    assert.equal(cancelRes.ok, true);
+    assert.equal(cancelRes.refunded, 800);
+    assert.equal(camp.credits, startCredits);
+    assert.equal(camp.productionQueue.length, 0);
+
+    // Legacy save compatibility: cancel an order without paidCost falls back to model.buildCost
+    camp.productionQueue.push({
+      id: 'legacy_ord',
+      nodeId: 'europa_hq',
+      modelId: 'model_light_std',
+      turnsLeft: 1
+    });
+    const legacyCancel = cancelProduction(camp, 'legacy_ord');
+    assert.equal(legacyCancel.ok, true);
+    assert.equal(legacyCancel.refunded, camp.models.model_light_std.buildCost);
+    camp.credits -= legacyCancel.refunded!; // Restore baseline credits before continuing flow
+
+    // Queue a real light OKE (800 Cr, 1 turn) at Europa HQ
     const qRes = queueProduction(camp, 'model_light_std', 'europa_hq');
     assert.equal(qRes.ok, true);
     assert.equal(camp.credits, startCredits - 800);

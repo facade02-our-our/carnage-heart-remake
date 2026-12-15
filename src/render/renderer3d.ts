@@ -1,12 +1,15 @@
 import { CHASSIS_CATALOG } from '../core/battle/chassis.ts';
+import { getTerrainHeight } from '../core/battle/geometry.ts';
 import { selectTargetForMech } from '../core/chips/vm.ts';
 import type {
   ArenaBiome,
+  ArenaDef,
   ArmorTypeId,
   AuxModuleId,
   BattleState,
   ChassisId,
   MechRuntimeState,
+  ObstacleRect,
   PrimaryWeaponId,
   SecondaryWeaponId
 } from '../core/types.ts';
@@ -898,7 +901,358 @@ export class BattleRenderer3D {
     }
   }
 
-  private pushMech3D(queue: DrawItem[], m: MechRuntimeState, stateTime: number, isFocused: boolean): void {
+  /**
+   * Helper: pushes a faceted 3D polygon face into the Z-sorted draw list with back-face culling
+   * and directional Lambertian lighting.
+   */
+  private pushPolyFace(
+    queue: DrawItem[],
+    verts: Vec3[],
+    rgb: [number, number, number],
+    edgeAlpha = 0.28
+  ): void {
+    if (verts.length < 3) return;
+    const proj = verts.map((v) => this.project(v.x, v.y, v.z));
+    if (proj.some((p) => !p.visible)) return;
+
+    // Outward normal from (v1 - v0) x (v2 - v0)
+    const e1x = verts[1].x - verts[0].x;
+    const e1y = verts[1].y - verts[0].y;
+    const e1z = verts[1].z - verts[0].z;
+    const e2x = verts[2].x - verts[0].x;
+    const e2y = verts[2].y - verts[0].y;
+    const e2z = verts[2].z - verts[0].z;
+    let nx = e1y * e2z - e1z * e2y;
+    let ny = e1z * e2x - e1x * e2z;
+    let nz = e1x * e2y - e1y * e2x;
+    const nlen = Math.hypot(nx, ny, nz);
+    if (nlen < 1e-6) return;
+    nx /= nlen;
+    ny /= nlen;
+    nz /= nlen;
+
+    let fcx = 0;
+    let fcy = 0;
+    let fcz = 0;
+    let depthSum = 0;
+    for (let i = 0; i < verts.length; i++) {
+      fcx += verts[i].x;
+      fcy += verts[i].y;
+      fcz += verts[i].z;
+      depthSum += proj[i].depth;
+    }
+    fcx /= verts.length;
+    fcy /= verts.length;
+    fcz /= verts.length;
+
+    const toCamX = this.camPos.x - fcx;
+    const toCamY = this.camPos.y - fcy;
+    const toCamZ = this.camPos.z - fcz;
+    if (nx * toCamX + ny * toCamY + nz * toCamZ <= 0) return;
+
+    const ndl = Math.max(0, nx * LIGHT_DIR.x + ny * LIGHT_DIR.y + nz * LIGHT_DIR.z);
+    const light = 0.44 + ndl * 0.68;
+    const fill = shadeRgb(rgb, light);
+    const stroke = edgeAlpha > 0 ? shadeRgb(rgb, light * 0.48, edgeAlpha) : '';
+    const depth = depthSum / verts.length;
+
+    queue.push({
+      depth,
+      draw: (ctx) => {
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.moveTo(proj[0].sx, proj[0].sy);
+        for (let i = 1; i < proj.length; i++) ctx.lineTo(proj[i].sx, proj[i].sy);
+        ctx.closePath();
+        ctx.fill();
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+    });
+  }
+
+  /**
+   * Renders a deterministic, irregular low-poly alien rock formation (7-sided tapered crag +
+   * faceted peak + optional side boulder) seated firmly into the undulating terrain!
+   */
+  private pushRockFormation3D(
+    queue: DrawItem[],
+    arena: ArenaDef,
+    ob: ObstacleRect,
+    biome: ArenaBiome,
+    baseRgb: [number, number, number]
+  ): void {
+    const cx = ob.x + ob.w * 0.5;
+    const cy = ob.y + ob.h * 0.5;
+    const rx = ob.w * 0.5;
+    const ry = ob.h * 0.5;
+    const groundZ = getTerrainHeight(arena, cx, cy);
+    const baseZ = groundZ - 3; // Sink base slightly into slope so rock never floats
+    const rockH = ob.low ? 15.5 : 44;
+
+    // Deterministic hash seeded by obstacle position
+    const hash = (k: number): number => {
+      const v = Math.sin(ob.x * 12.9898 + ob.y * 78.233 + k * 37.719) * 43758.5453;
+      return v - Math.floor(v);
+    };
+
+    const sides = 7;
+    const basePts: Vec3[] = [];
+    const topPts: Vec3[] = [];
+    const shiftX = (hash(99) - 0.5) * rx * 0.24;
+    const shiftY = (hash(101) - 0.5) * ry * 0.24;
+
+    for (let i = 0; i < sides; i++) {
+      // Clockwise in X/Y (Y-down screen-world, Z-up) => outward side normals!
+      const baseAng = (i / sides) * Math.PI * 2 + (hash(i + 1) - 0.5) * 0.24;
+      const radMult = 0.8 + hash(i + 17) * 0.28;
+      const topScale = ob.low ? 0.62 + hash(i + 33) * 0.18 : 0.46 + hash(i + 33) * 0.22;
+      const hJitter = rockH * (0.86 + hash(i + 51) * 0.22);
+
+      const bx = cx + Math.cos(baseAng) * rx * radMult;
+      const by = cy + Math.sin(baseAng) * ry * radMult;
+      const tx = cx + shiftX + Math.cos(baseAng) * rx * radMult * topScale;
+      const ty = cy + shiftY + Math.sin(baseAng) * ry * radMult * topScale;
+
+      basePts.push({ x: bx, y: by, z: baseZ });
+      topPts.push({ x: tx, y: ty, z: groundZ + hJitter });
+    }
+
+    const peak: Vec3 = {
+      x: cx + shiftX * 1.15,
+      y: cy + shiftY * 1.15,
+      z: groundZ + rockH + (ob.low ? 3.2 : 8.5)
+    };
+
+    // Biome-specific crystalline/volcanic top highlight tint
+    const capRgb: [number, number, number] =
+      ob.low
+        ? blendRgb(baseRgb, [255, 224, 130], 0.16)
+        : biome === 'europa'
+          ? blendRgb(baseRgb, [210, 244, 255], 0.28)
+          : biome === 'io'
+            ? blendRgb(baseRgb, [185, 86, 44], 0.22)
+            : blendRgb(baseRgb, [195, 212, 232], 0.18);
+
+    for (let i = 0; i < sides; i++) {
+      const next = (i + 1) % sides;
+      // Side rock facet (outward winding for Z-up coordinate system)
+      this.pushPolyFace(queue, [basePts[next], basePts[i], topPts[i], topPts[next]], baseRgb, 0.34);
+      // Faceted peak roof triangle
+      this.pushPolyFace(queue, [topPts[next], topPts[i], peak], capRgb, 0.26);
+    }
+
+    // Secondary side rock boulder on tall crags in high quality for organic geological silhouette!
+    if (!ob.low && this.quality === 'high') {
+      const subAng = hash(77) * Math.PI * 2;
+      const subCx = cx + Math.cos(subAng) * rx * 0.58;
+      const subCy = cy + Math.sin(subAng) * ry * 0.58;
+      const subG = getTerrainHeight(arena, subCx, subCy);
+      const subRgb =
+        biome === 'io' ? blendRgb(baseRgb, [180, 74, 34], 0.38) : blendRgb(baseRgb, [30, 42, 56], 0.25);
+      this.pushBox(queue, subCx, subCy, subG + 7, rx * 0.34, ry * 0.32, 9, subAng * 0.7, subRgb, 0.32);
+    }
+
+    if (ob.low) {
+      const lbl = this.project(peak.x, peak.y, peak.z + 5);
+      if (lbl.visible) {
+        queue.push({
+          depth: lbl.depth - 5,
+          draw: (c) => {
+            c.font = '700 12px ui-sans-serif, system-ui, sans-serif';
+            c.fillStyle = this.palette.warningHex;
+            c.textAlign = 'center';
+            c.fillText('矮岩', lbl.sx, lbl.sy);
+          }
+        });
+      }
+    }
+  }
+
+  /**
+   * Draws the 3D undulating alien terrain heightfield mesh with slope-based Lambertian lighting,
+   * elevation color ramps, and sculpted diorama edge skirts.
+   */
+  private drawTerrainMesh3D(
+    ctx: CanvasRenderingContext2D,
+    arena: ArenaDef,
+    biome: ArenaBiome,
+    floorEdge: string
+  ): void {
+    const p = this.palette;
+    const cols = this.quality === 'light' ? 10 : 18;
+    const rows = this.quality === 'light' ? 6 : 11;
+    const dx = arena.width / cols;
+    const dy = arena.height / rows;
+
+    // Precompute projected grid vertices
+    const worldGrid: Vec3[][] = [];
+    const projGrid: ProjectedPt[][] = [];
+    for (let r = 0; r <= rows; r++) {
+      const wy = r * dy;
+      const wRow: Vec3[] = [];
+      const pRow: ProjectedPt[] = [];
+      for (let c = 0; c <= cols; c++) {
+        const wx = c * dx;
+        const wz = getTerrainHeight(arena, wx, wy);
+        wRow.push({ x: wx, y: wy, z: wz });
+        pRow.push(this.project(wx, wy, wz));
+      }
+      worldGrid.push(wRow);
+      projGrid.push(pRow);
+    }
+
+    // Biome valley -> ridge color palettes
+    let lowRgb: [number, number, number] = [18, 29, 44];
+    let highRgb: [number, number, number] = [56, 86, 118];
+    let edgeStroke = p.gridMinor;
+
+    if (p.themeKey === 'retro') {
+      lowRgb = [6, 26, 14];
+      highRgb = [22, 82, 44];
+      edgeStroke = p.gridMinor;
+    } else if (p.themeKey === 'light') {
+      lowRgb = [212, 222, 234];
+      highRgb = [242, 247, 252];
+      edgeStroke = p.gridMinor;
+    } else if (biome === 'io') {
+      lowRgb = [28, 17, 20];
+      highRgb = [104, 54, 38];
+      edgeStroke = 'rgba(251, 146, 60, 0.13)';
+    } else if (biome === 'ganymede') {
+      lowRgb = [18, 28, 44];
+      highRgb = [64, 84, 114];
+      edgeStroke = 'rgba(148, 163, 184, 0.13)';
+    } else {
+      // Europa glacial ridges
+      lowRgb = [13, 30, 48];
+      highRgb = [54, 98, 136];
+      edgeStroke = 'rgba(125, 211, 252, 0.13)';
+    }
+
+    // Sculpted diorama edge skirts (drawn underneath terrain surface)
+    const skirtRgb = blendRgb(lowRgb, [4, 7, 12], 0.55);
+    const skirtFill = shadeRgb(skirtRgb, 0.72);
+    const drawSkirtStrip = (ptsTop: Vec3[]) => {
+      for (let i = 0; i < ptsTop.length - 1; i++) {
+        const a = this.project(ptsTop[i].x, ptsTop[i].y, ptsTop[i].z);
+        const b = this.project(ptsTop[i + 1].x, ptsTop[i + 1].y, ptsTop[i + 1].z);
+        const c = this.project(ptsTop[i + 1].x, ptsTop[i + 1].y, -10);
+        const d = this.project(ptsTop[i].x, ptsTop[i].y, -10);
+        if (!a.visible || !b.visible || !c.visible || !d.visible) continue;
+        ctx.fillStyle = skirtFill;
+        ctx.beginPath();
+        ctx.moveTo(a.sx, a.sy);
+        ctx.lineTo(b.sx, b.sy);
+        ctx.lineTo(c.sx, c.sy);
+        ctx.lineTo(d.sx, d.sy);
+        ctx.closePath();
+        ctx.fill();
+      }
+    };
+    // Front/south & side skirts
+    drawSkirtStrip(worldGrid[rows]);
+    drawSkirtStrip(worldGrid[0]);
+    drawSkirtStrip(worldGrid.map((row) => row[0]));
+    drawSkirtStrip(worldGrid.map((row) => row[cols]));
+
+    // Build depth-sorted terrain tiles so tall hills cleanly occlude lower basins behind them!
+    const tiles: { depth: number; pts: [ProjectedPt, ProjectedPt, ProjectedPt, ProjectedPt]; fill: string }[] = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const w0 = worldGrid[r][c];
+        const w1 = worldGrid[r][c + 1];
+        const w2 = worldGrid[r + 1][c + 1];
+        const w3 = worldGrid[r + 1][c];
+        const p0 = projGrid[r][c];
+        const p1 = projGrid[r][c + 1];
+        const p2 = projGrid[r + 1][c + 1];
+        const p3 = projGrid[r + 1][c];
+        if (!p0.visible || !p1.visible || !p2.visible || !p3.visible) continue;
+
+        // Cross product of diagonals (pointing upward +Z)
+        const d1x = w2.x - w0.x;
+        const d1y = w2.y - w0.y;
+        const d1z = w2.z - w0.z;
+        const d2x = w3.x - w1.x;
+        const d2y = w3.y - w1.y;
+        const d2z = w3.z - w1.z;
+        let nx = d2y * d1z - d2z * d1y;
+        let ny = d2z * d1x - d2x * d1z;
+        let nz = d2x * d1y - d2y * d1x;
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        nx /= nl;
+        ny /= nl;
+        nz /= nl;
+        if (nz < 0) {
+          nx = -nx;
+          ny = -ny;
+          nz = -nz;
+        }
+
+        const avgZ = (w0.z + w1.z + w2.z + w3.z) * 0.25;
+        const elevT = Math.max(0, Math.min(1, avgZ / 30));
+        const tileBase = blendRgb(lowRgb, highRgb, elevT);
+        const ndl = Math.max(0, nx * LIGHT_DIR.x + ny * LIGHT_DIR.y + nz * LIGHT_DIR.z);
+        const shade = 0.62 + ndl * 0.52;
+
+        tiles.push({
+          depth: (p0.depth + p1.depth + p2.depth + p3.depth) * 0.25,
+          pts: [p0, p1, p2, p3],
+          fill: shadeRgb(tileBase, shade)
+        });
+      }
+    }
+
+    tiles.sort((a, b) => b.depth - a.depth);
+    ctx.lineWidth = 0.85;
+    ctx.strokeStyle = edgeStroke;
+    for (const tile of tiles) {
+      const [p0, p1, p2, p3] = tile.pts;
+      ctx.fillStyle = tile.fill;
+      ctx.beginPath();
+      ctx.moveTo(p0.sx, p0.sy);
+      ctx.lineTo(p1.sx, p1.sy);
+      ctx.lineTo(p2.sx, p2.sy);
+      ctx.lineTo(p3.sx, p3.sy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Glowing arena perimeter border hugging terrain elevation
+    ctx.save();
+    ctx.strokeStyle = floorEdge;
+    ctx.lineWidth = 2.2;
+    const strokeBorder = (pts: ProjectedPt[]) => {
+      ctx.beginPath();
+      let started = false;
+      for (const pt of pts) {
+        if (!pt.visible) continue;
+        if (!started) {
+          ctx.moveTo(pt.sx, pt.sy);
+          started = true;
+        } else ctx.lineTo(pt.sx, pt.sy);
+      }
+      ctx.stroke();
+    };
+    strokeBorder(projGrid[0]);
+    strokeBorder(projGrid[rows]);
+    strokeBorder(projGrid.map((row) => row[0]));
+    strokeBorder(projGrid.map((row) => row[cols]));
+    ctx.restore();
+  }
+
+  private pushMech3D(
+    queue: DrawItem[],
+    arena: ArenaDef,
+    m: MechRuntimeState,
+    stateTime: number,
+    isFocused: boolean
+  ): void {
     const p = this.palette;
     const rawBase = m.team === 'player' ? p.playerBase : p.enemyBase;
     const baseRgb = m.hitFlashTimer > 0 ? blendRgb(rawBase, [255, 255, 255], 0.72) : rawBase;
@@ -909,19 +1263,16 @@ export class BattleRenderer3D {
         ? [192, 132, 252]
         : [220, 245, 255];
 
-    let zBase = 0;
-    if (m.jumpTimer > 0) {
-      const u = 1 - m.jumpTimer / 0.44;
-      zBase = Math.max(0, 4 * 46 * u * (1 - u));
-    } else if (m.chassisId === 'hover') {
-      zBase = 5 + Math.sin(stateTime * 7 + m.slotIndex) * 1.8;
-    }
+    const groundZ = getTerrainHeight(arena, m.x, m.y);
+    const hoverBob = m.chassisId === 'hover' && m.jumpTimer <= 0 ? Math.sin(stateTime * 7 + m.slotIndex) * 1.6 : 0;
+    const zBase = m.z + hoverBob;
+    const heightAboveGround = Math.max(0, zBase - groundZ);
 
     const moving = Math.hypot(m.vx, m.vy) > 12 && m.jumpTimer <= 0;
     const stride = moving ? Math.sin(stateTime * 15 + m.slotIndex * 1.7) * 5.5 : 0;
 
-    // Ground shadow + Focus ring + pick target registration
-    const groundProj = this.project(m.x, m.y, 0.5);
+    // Ground shadow + Focus ring draped at exact terrain elevation
+    const groundProj = this.project(m.x, m.y, groundZ + 0.6);
     const torsoProj = this.project(m.x, m.y, zBase + 16);
     if (torsoProj.visible) {
       const rPick = Math.max(14, (CHASSIS_CATALOG[m.chassisId].radius * this.focalLen) / torsoProj.depth);
@@ -930,7 +1281,7 @@ export class BattleRenderer3D {
 
     if (groundProj.visible) {
       const rScreen = Math.max(6, (CHASSIS_CATALOG[m.chassisId].radius * this.focalLen) / groundProj.depth);
-      const shadowScale = Math.max(0.45, 1 - zBase / 95);
+      const shadowScale = Math.max(0.45, 1 - heightAboveGround / 95);
       queue.push({
         depth: groundProj.depth + 28,
         draw: (ctx) => {
@@ -1026,7 +1377,6 @@ export class BattleRenderer3D {
   ): { floorBase: string; floorEdge: string; highWall: [number, number, number] } {
     const p = this.palette;
 
-    // Respect retro & light themes while tinting subtly by biome
     if (p.themeKey !== 'dark') {
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       grad.addColorStop(0, p.skyTop);
@@ -1037,7 +1387,6 @@ export class BattleRenderer3D {
     }
 
     if (biome === 'io') {
-      // Io Volcanic Foundry: dark obsidian sky -> fiery ember horizon
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       grad.addColorStop(0, '#110608');
       grad.addColorStop(0.58, '#261012');
@@ -1053,11 +1402,10 @@ export class BattleRenderer3D {
         ctx.fillStyle = glow;
         ctx.fillRect(0, h * 0.14, w, h * 0.28);
       }
-      return { floorBase: '#1b1315', floorEdge: '#9a3412', highWall: [94, 72, 74] };
+      return { floorBase: '#1b1315', floorEdge: '#c2410c', highWall: [92, 66, 66] };
     }
 
     if (biome === 'ganymede') {
-      // Ganymede Corporate Citadel: deep space steel-navy + giant Jupiter silhouette on horizon!
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       grad.addColorStop(0, '#050914');
       grad.addColorStop(0.65, '#0e1a2e');
@@ -1067,12 +1415,10 @@ export class BattleRenderer3D {
 
       if (this.quality === 'high') {
         ctx.save();
-        // Distant stars
         ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
         for (const [sx, sy, sr] of BIOME_STARS_3D) {
           ctx.fillRect(sx * w, sy * h, sr, sr);
         }
-        // Iconic banded Jupiter horizon arc!
         const jx = w * 0.78;
         const jy = h * 0.2;
         const jr = 78;
@@ -1091,10 +1437,9 @@ export class BattleRenderer3D {
         ctx.stroke();
         ctx.restore();
       }
-      return { floorBase: '#121b2b', floorEdge: '#475569', highWall: [74, 92, 118] };
+      return { floorBase: '#121b2b', floorEdge: '#64748b', highWall: [84, 102, 126] };
     }
 
-    // Europa Glacial Icefield (default): crisp glacial twilight + stars
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, '#050d1a');
     grad.addColorStop(0.6, '#0d2038');
@@ -1112,7 +1457,7 @@ export class BattleRenderer3D {
       }
       ctx.restore();
     }
-    return { floorBase: '#112233', floorEdge: '#38bdf8', highWall: [76, 110, 140] };
+    return { floorBase: '#112233', floorEdge: '#38bdf8', highWall: [88, 136, 174] };
   }
 
   public render(state: BattleState, overlays: RenderOverlays): void {
@@ -1156,67 +1501,22 @@ export class BattleRenderer3D {
     // 1. Satellite Biome Backdrop
     const biomeLook = this.drawBiomeBackdrop(ctx, arena.width, arena.height, biome, state.time);
 
-    // 2. Projected 3D Arena Floor Quad & Measurement Grid
-    const floorCorners = [
-      this.project(0, 0, 0),
-      this.project(arena.width, 0, 0),
-      this.project(arena.width, arena.height, 0),
-      this.project(0, arena.height, 0)
-    ];
-    if (floorCorners.every((c) => c.visible)) {
-      ctx.fillStyle = biomeLook.floorBase;
-      ctx.beginPath();
-      ctx.moveTo(floorCorners[0].sx, floorCorners[0].sy);
-      ctx.lineTo(floorCorners[1].sx, floorCorners[1].sy);
-      ctx.lineTo(floorCorners[2].sx, floorCorners[2].sy);
-      ctx.lineTo(floorCorners[3].sx, floorCorners[3].sy);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = biomeLook.floorEdge;
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-    }
+    // 2. Sculpted 3D Undulating Alien Terrain Heightfield Mesh!
+    this.drawTerrainMesh3D(ctx, arena, biome, biomeLook.floorEdge);
 
-    // 3D Floor Grid Lines
-    ctx.lineWidth = 1;
-    const gridStep = this.quality === 'light' ? 80 : 40;
-    for (let x = gridStep; x < arena.width; x += gridStep) {
-      const a = this.project(x, 0, 0);
-      const b = this.project(x, arena.height, 0);
-      if (a.visible && b.visible) {
-        ctx.strokeStyle = x % 120 === 0 ? p.gridMajor : p.gridMinor;
-        ctx.beginPath();
-        ctx.moveTo(a.sx, a.sy);
-        ctx.lineTo(b.sx, b.sy);
-        ctx.stroke();
-      }
-    }
-    for (let y = gridStep; y < arena.height; y += gridStep) {
-      const a = this.project(0, y, 0);
-      const b = this.project(arena.width, y, 0);
-      if (a.visible && b.visible) {
-        ctx.strokeStyle = y % 120 === 0 ? p.gridMajor : p.gridMinor;
-        ctx.beginPath();
-        ctx.moveTo(a.sx, a.sy);
-        ctx.lineTo(b.sx, b.sy);
-        ctx.stroke();
-      }
-    }
-
-    // 3. Floor-projected Sensor Cones, Threat Rings, Mortar Target Zones & Aim Vectors
+    // 3. Terrain-draped Sensor Cones, Threat Rings, Mortar Target Zones & Aim Vectors
     if (focusedMech && overlays.showRadar) {
-      this.drawFloorSensors(ctx, focusedMech, overlays);
+      this.drawFloorSensors(ctx, arena, focusedMech, overlays);
     }
 
-    // Mortar ground impact warning reticles on floor
     for (const proj of state.projectiles) {
       if (proj.kind === 'mortar' && proj.targetX !== undefined && proj.targetY !== undefined) {
-        this.drawGroundCircle(
+        this.drawTerrainCircle(
           ctx,
+          arena,
           proj.targetX,
           proj.targetY,
-          proj.blastRadius ?? 60,
-          1.2,
+          proj.blastRadius ?? 66,
           proj.team === 'player' ? p.warningHex : p.enemyHex,
           0.58,
           true
@@ -1227,8 +1527,8 @@ export class BattleRenderer3D {
     if (overlays.showVectors && focusedMech) {
       const { enemy, dist } = selectTargetForMech(focusedMech, state.mechs);
       if (enemy) {
-        const p1 = this.project(focusedMech.x, focusedMech.y, 14);
-        const p2 = this.project(enemy.x, enemy.y, 14);
+        const p1 = this.project(focusedMech.x, focusedMech.y, focusedMech.z + 15);
+        const p2 = this.project(enemy.x, enemy.y, enemy.z + 15);
         if (p1.visible && p2.visible) {
           ctx.save();
           ctx.strokeStyle = p.warningHex;
@@ -1244,7 +1544,9 @@ export class BattleRenderer3D {
           ctx.font = '600 12px ui-monospace, Consolas, monospace';
           ctx.fillStyle = p.warningHex;
           ctx.textAlign = 'center';
-          ctx.fillText(`${Math.round(dist)}m`, (p1.sx + p2.sx) / 2, (p1.sy + p2.sy) / 2 - 6);
+          const dz = Math.round(enemy.z - focusedMech.z);
+          const elevTag = Math.abs(dz) >= 4 ? ` (${dz > 0 ? '+' : ''}${dz}m)` : '';
+          ctx.fillText(`${Math.round(dist)}m${elevTag}`, (p1.sx + p2.sx) / 2, (p1.sy + p2.sy) / 2 - 6);
           ctx.restore();
         }
       }
@@ -1253,50 +1555,20 @@ export class BattleRenderer3D {
     // 4. Build Z-Sorted 3D Draw Queue
     const queue: DrawItem[] = [];
 
-    // 4a. 3D Extruded Obstacles (High walls with armored top cap; Low walls with amber highlight)
+    // 4a. Irregular Low-Poly Alien Rock Formations seated on the heightfield!
     for (const ob of arena.obstacles) {
-      const h = ob.low ? 16 : 46;
       const rgb = ob.low ? p.lowWallBase : biomeLook.highWall;
-      this.pushBox(queue, ob.x + ob.w * 0.5, ob.y + ob.h * 0.5, h * 0.5, ob.w * 0.5, ob.h * 0.5, h * 0.5, 0, rgb, 0.38);
-      if (this.quality === 'high') {
-        // Armored roof cap detail
-        const capRgb = ob.low ? blendRgb(rgb, [30, 34, 42], 0.45) : blendRgb(rgb, [230, 240, 255], 0.2);
-        this.pushBox(
-          queue,
-          ob.x + ob.w * 0.5,
-          ob.y + ob.h * 0.5,
-          h + 1.2,
-          Math.max(4, ob.w * 0.42),
-          Math.max(4, ob.h * 0.42),
-          1.2,
-          0,
-          capRgb,
-          0.25
-        );
-      }
-      if (ob.low) {
-        const lbl = this.project(ob.x + ob.w * 0.5, ob.y + ob.h * 0.5, h + 5);
-        if (lbl.visible) {
-          queue.push({
-            depth: lbl.depth - 5,
-            draw: (c) => {
-              c.font = '700 12px ui-sans-serif, system-ui, sans-serif';
-              c.fillStyle = p.warningHex;
-              c.textAlign = 'center';
-              c.fillText('矮牆', lbl.sx, lbl.sy);
-            }
-          });
-        }
-      }
+      this.pushRockFormation3D(queue, arena, ob, biome, rgb);
     }
 
     // 4b. Destroyed Mech Wrecks & Alive 3D Articulated Mechs
     for (const m of state.mechs) {
       if (!m.alive) {
-        this.pushBox(queue, m.x, m.y, 4, 11, 9, 4, m.angle + 0.4, p.metalDark, 0.45);
-        this.pushBox(queue, m.x + 5, m.y - 4, 3, 5, 4, 2.5, m.angle - 0.7, [90, 55, 48], 0.3);
+        const gZ = getTerrainHeight(arena, m.x, m.y);
+        this.pushBox(queue, m.x, m.y, gZ + 4, 11, 9, 4, m.angle + 0.4, p.metalDark, 0.45);
+        this.pushBox(queue, m.x + 5, m.y - 4, gZ + 3, 5, 4, 2.5, m.angle - 0.7, [90, 55, 48], 0.3);
       } else {
-        this.pushMech3D(queue, m, state.time, focusedMech?.id === m.id);
+        this.pushMech3D(queue, arena, m, state.time, focusedMech?.id === m.id);
       }
     }
 
@@ -1314,26 +1586,14 @@ export class BattleRenderer3D {
       return p.warningHex;
     };
 
-    // 4c. 3D Projectiles (Missile arc, EMP orb, High-Arc Mortar soaring over high walls!)
+    // 4c. True 3D Projectiles (using real simulated proj.z!)
     for (const proj of state.projectiles) {
-      let z = 16;
-      if (proj.kind === 'mortar') {
-        const frac = proj.maxLife ? Math.max(0, Math.min(1, 1 - proj.life / proj.maxLife)) : 0.5;
-        z = 16 + Math.sin(frac * Math.PI) * 108; // High ballistic arc soaring above 46m walls!
-      } else if (proj.kind === 'missile') {
-        z = 18 + Math.sin(Math.min(1, (3.1 - proj.life) * 1.1) * Math.PI) * 24;
-      } else if (proj.kind === 'emp') {
-        z = 18 + Math.sin(state.time * 12 + proj.id) * 4;
-      }
-
+      const z = proj.z;
       const head = this.project(proj.x, proj.y, z);
       if (!head.visible) continue;
 
       if (proj.kind === 'mortar') {
-        const trailPts = (proj.trail || []).map((t, idx, arr) => {
-          const tf = proj.maxLife ? Math.max(0, Math.min(1, (idx / Math.max(1, arr.length)) * (1 - proj.life / proj.maxLife))) : 0.4;
-          return this.project(t.x, t.y, 16 + Math.sin(tf * Math.PI) * 104);
-        });
+        const trailPts = (proj.trail || []).map((t) => this.project(t.x, t.y, t.z ?? z));
         queue.push({
           depth: head.depth,
           draw: (c) => {
@@ -1366,7 +1626,7 @@ export class BattleRenderer3D {
           }
         });
       } else if (proj.kind === 'emp') {
-        const trailPts = (proj.trail || []).map((t) => this.project(t.x, t.y, 18));
+        const trailPts = (proj.trail || []).map((t) => this.project(t.x, t.y, t.z ?? z));
         const rad = Math.max(4, (7 * this.focalLen) / head.depth);
         queue.push({
           depth: head.depth,
@@ -1406,10 +1666,7 @@ export class BattleRenderer3D {
           }
         });
       } else if (proj.kind === 'missile') {
-        const trailPts = (proj.trail || []).map((t, idx, arr) => {
-          const tz = 18 + Math.sin((idx / Math.max(1, arr.length)) * Math.PI) * 20;
-          return this.project(t.x, t.y, tz);
-        });
+        const trailPts = (proj.trail || []).map((t) => this.project(t.x, t.y, t.z ?? z));
         queue.push({
           depth: head.depth,
           draw: (c) => {
@@ -1459,7 +1716,11 @@ export class BattleRenderer3D {
           }
         });
       } else {
-        const tail = this.project(proj.x - Math.cos(proj.angle) * 14, proj.y - Math.sin(proj.angle) * 14, z);
+        const tail = this.project(
+          proj.x - (proj.vx / Math.max(1, proj.speed)) * 14,
+          proj.y - (proj.vy / Math.max(1, proj.speed)) * 14,
+          z - (proj.vz / Math.max(1, proj.speed)) * 14
+        );
         queue.push({
           depth: head.depth,
           draw: (c) => {
@@ -1474,10 +1735,10 @@ export class BattleRenderer3D {
       }
     }
 
-    // 4d. 3D Sniper Laser Beams, Beam Blade Crescent Slashes & Shockwave Rings
+    // 4d. 3D Sniper Laser Beams (slanted z1 -> z2!), Beam Blade Slashes & Shockwaves
     for (const b of state.beams) {
-      const a = this.project(b.x1, b.y1, b.z);
-      const e = this.project(b.x2, b.y2, b.z);
+      const a = this.project(b.x1, b.y1, b.z1 ?? b.z);
+      const e = this.project(b.x2, b.y2, b.z2 ?? b.z);
       if (!a.visible || !e.visible) continue;
       const alpha = Math.max(0, b.life / b.maxLife);
       const col = colorByKey(b.colorKey);
@@ -1513,11 +1774,12 @@ export class BattleRenderer3D {
 
     for (const sl of state.slashes) {
       const alpha = Math.max(0, sl.life / sl.maxLife);
+      const sz = sl.z ?? getTerrainHeight(arena, sl.x, sl.y) + 16;
       const segs = 12;
       const pts: ProjectedPt[] = [];
       for (let i = 0; i <= segs; i++) {
         const ang = sl.angle - sl.arc * 0.5 + (i / segs) * sl.arc;
-        const pt = this.project(sl.x + Math.cos(ang) * sl.radius * 0.85, sl.y + Math.sin(ang) * sl.radius * 0.85, 16);
+        const pt = this.project(sl.x + Math.cos(ang) * sl.radius * 0.85, sl.y + Math.sin(ang) * sl.radius * 0.85, sz);
         if (pt.visible) pts.push(pt);
       }
       if (pts.length > 1) {
@@ -1562,7 +1824,7 @@ export class BattleRenderer3D {
     // 4e. 3D Particles & Floating Damage Popups
     for (const pt of state.particles) {
       if (this.quality === 'light' && pt.colorKey === 'smoke') continue;
-      const pz = pt.z ?? 14 + (1 - pt.life / pt.maxLife) * 24;
+      const pz = pt.z ?? getTerrainHeight(arena, pt.x, pt.y) + 14 + (1 - pt.life / pt.maxLife) * 24;
       const pr = this.project(pt.x, pt.y, pz);
       if (!pr.visible) continue;
       const alpha = Math.max(0, pt.life / pt.maxLife);
@@ -1583,7 +1845,7 @@ export class BattleRenderer3D {
     }
 
     for (const pop of state.popups) {
-      const pz = 38 + (1 - pop.life / pop.maxLife) * 26;
+      const pz = (pop.z ?? getTerrainHeight(arena, pop.x, pop.y) + 38) + (1 - pop.life / pop.maxLife) * 24;
       const pr = this.project(pop.x, pop.y, pz);
       if (!pr.visible) continue;
       const alpha = Math.max(0, pop.life / pop.maxLife);
@@ -1602,7 +1864,6 @@ export class BattleRenderer3D {
       });
     }
 
-    // Painter's Algorithm: draw farthest depth first
     queue.sort((a, b) => b.depth - a.depth);
     for (const item of queue) item.draw(ctx);
 
@@ -1627,7 +1888,6 @@ export class BattleRenderer3D {
       ctx.restore();
     }
 
-    // Subtle 3D camera control hint in bottom-left
     ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
     ctx.fillStyle = p.muted;
     ctx.textAlign = 'left';
@@ -1638,7 +1898,6 @@ export class BattleRenderer3D {
 
   /**
    * Renders an interactive standalone 3D rotating turntable showcase of a single customized OKE!
-   * Used inside the OKE Garage so players see chassis/weapon/aux/armor upgrades live in 3D.
    */
   public renderShowcase(cfg: ShowcaseMechConfig3D, spinAngle: number): void {
     const w = 360;
@@ -1668,14 +1927,12 @@ export class BattleRenderer3D {
     ctx.save();
     ctx.scale(targetW / w, targetH / h);
 
-    // Hangar backdrop gradient
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, p.skyTop);
     grad.addColorStop(1, p.skyBottom);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Holographic turntable rings
     this.drawGroundCircle(ctx, 0, 0, 32, 0, p.playerHex, 0.55, false);
     this.drawGroundCircle(ctx, 0, 0, 22, 0, p.accentHex, 0.3, true);
 
@@ -1743,18 +2000,57 @@ export class BattleRenderer3D {
     ctx.restore();
   }
 
-  private drawFloorSensors(ctx: CanvasRenderingContext2D, mech: MechRuntimeState, overlays: RenderOverlays): void {
+  private drawTerrainCircle(
+    ctx: CanvasRenderingContext2D,
+    arena: ArenaDef,
+    cx: number,
+    cy: number,
+    radius: number,
+    stroke: string,
+    alpha: number,
+    dashed: boolean
+  ): void {
+    const segs = 26;
+    ctx.save();
+    ctx.strokeStyle = stroke;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 1.6;
+    if (dashed) ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i <= segs; i++) {
+      const ang = (i / segs) * Math.PI * 2;
+      const vx = cx + Math.cos(ang) * radius;
+      const vy = cy + Math.sin(ang) * radius;
+      const vz = getTerrainHeight(arena, vx, vy) + 1.4;
+      const pt = this.project(vx, vy, vz);
+      if (!pt.visible) continue;
+      if (!started) {
+        ctx.moveTo(pt.sx, pt.sy);
+        started = true;
+      } else ctx.lineTo(pt.sx, pt.sy);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawFloorSensors(
+    ctx: CanvasRenderingContext2D,
+    arena: ArenaDef,
+    mech: MechRuntimeState,
+    overlays: RenderOverlays
+  ): void {
     const p = this.palette;
 
     const drawRing3D = (radius: number, stroke: string, alpha: number, dashed = true) => {
-      this.drawGroundCircle(ctx, mech.x, mech.y, radius, 1, stroke, alpha, dashed);
+      this.drawTerrainCircle(ctx, arena, mech.x, mech.y, radius, stroke, alpha, dashed);
     };
 
     const drawCone3D = (dir: string, fov: number, range: number, isHit: boolean, isPreview: boolean) => {
       const offsets: Record<string, number> = { front: 0, right: Math.PI / 2, rear: Math.PI, left: -Math.PI / 2, all: 0 };
       const base = mech.angle + (offsets[dir] ?? 0);
       const half = dir === 'all' ? Math.PI : ((fov * Math.PI) / 180) / 2;
-      const origin = this.project(mech.x, mech.y, 1.5);
+      const origin = this.project(mech.x, mech.y, getTerrainHeight(arena, mech.x, mech.y) + 1.8);
       if (!origin.visible) return;
 
       const segs = 14;
@@ -1763,7 +2059,9 @@ export class BattleRenderer3D {
       ctx.moveTo(origin.sx, origin.sy);
       for (let i = 0; i <= segs; i++) {
         const ang = base - half + (i / segs) * (half * 2);
-        const pt = this.project(mech.x + Math.cos(ang) * range, mech.y + Math.sin(ang) * range, 1.5);
+        const vx = mech.x + Math.cos(ang) * range;
+        const vy = mech.y + Math.sin(ang) * range;
+        const pt = this.project(vx, vy, getTerrainHeight(arena, vx, vy) + 1.8);
         if (pt.visible) ctx.lineTo(pt.sx, pt.sy);
       }
       ctx.closePath();
@@ -1801,8 +2099,10 @@ export class BattleRenderer3D {
       } else if (sens.kind === 'threat' && overlays.showThreat) {
         drawRing3D(sens.range, sens.hit ? p.enemyHex : p.warningHex, sens.hit ? 0.72 : 0.25, false);
       } else if (sens.kind === 'wall') {
-        const a = this.project(mech.x, mech.y, 6);
-        const b = this.project(mech.x + Math.cos(sens.angle) * sens.range, mech.y + Math.sin(sens.angle) * sens.range, 6);
+        const ex = mech.x + Math.cos(sens.angle) * sens.range;
+        const ey = mech.y + Math.sin(sens.angle) * sens.range;
+        const a = this.project(mech.x, mech.y, mech.z + 6);
+        const b = this.project(ex, ey, getTerrainHeight(arena, ex, ey) + 6);
         if (a.visible && b.visible) {
           ctx.save();
           ctx.strokeStyle = sens.hit ? p.enemyHex : p.muted;

@@ -20,9 +20,10 @@ import {
   CHASSIS_CATALOG,
   PRIMARY_WEAPONS,
   SECONDARY_WEAPONS,
-  computeEffectiveChassisStats
+  computeEffectiveChassisStats,
+  getWeaponPitchLimits
 } from './chassis.ts';
-import { dist2D, normAngle } from './geometry.ts';
+import { dist2D, getAimPitchDeg, getTerrainHeight, normAngle } from './geometry.ts';
 
 export const AI_TICK_DT = 0.1; // 10 Hz AI evaluation
 export const FIXED_PHYSICS_DT = 1 / 60; // 60 Hz deterministic physics
@@ -89,11 +90,11 @@ export class BattleSimulation {
     const mechs: MechRuntimeState[] = [];
     playerUnits.slice(0, 3).forEach((cfg, idx) => {
       const sp = arena.playerSpawns[idx % arena.playerSpawns.length];
-      mechs.push(this.buildMech(cfg, idx, sp.x, sp.y, sp.angle));
+      mechs.push(this.buildMech(arena, cfg, idx, sp.x, sp.y, sp.angle));
     });
     enemyUnits.slice(0, 3).forEach((cfg, idx) => {
       const sp = arena.enemySpawns[idx % arena.enemySpawns.length];
-      mechs.push(this.buildMech(cfg, idx, sp.x, sp.y, sp.angle));
+      mechs.push(this.buildMech(arena, cfg, idx, sp.x, sp.y, sp.angle));
     });
 
     this.state = {
@@ -117,6 +118,7 @@ export class BattleSimulation {
   }
 
   private buildMech(
+    arena: ArenaDef,
     cfg: MechSpawnConfig,
     slotIndex: number,
     x: number,
@@ -129,6 +131,7 @@ export class BattleSimulation {
     const sec = SECONDARY_WEAPONS[cfg.secondaryWeapon];
     const maxHp = Math.round(eff.hp * (cfg.hpScale ?? 1));
     const startHp = Math.max(1, Math.round(maxHp * (cfg.hpRatio ?? 1)));
+    const startZ = getTerrainHeight(arena, x, y) + (cfg.chassisId === 'hover' ? 4 : 0);
 
     return {
       id: cfg.id,
@@ -142,6 +145,7 @@ export class BattleSimulation {
       armorType,
       x,
       y,
+      z: startZ,
       vx: 0,
       vy: 0,
       angle,
@@ -203,17 +207,18 @@ export class BattleSimulation {
     colorKey: string,
     speed = 110,
     life = 0.4,
-    z = 16,
+    z?: number,
     vz = 26
   ): void {
     if (!this.emitVfx) return;
+    const baseZ = z ?? getTerrainHeight(this.state.arena, x, y) + 14;
     for (let i = 0; i < count; i++) {
       const a = this.rng.next() * Math.PI * 2;
       const sp = speed * (0.35 + this.rng.next() * 0.75);
       this.state.particles.push({
         x,
         y,
-        z,
+        z: baseZ,
         vx: Math.cos(a) * sp,
         vy: Math.sin(a) * sp,
         vz: vz * (0.5 + this.rng.next()),
@@ -223,6 +228,18 @@ export class BattleSimulation {
         colorKey
       });
     }
+  }
+
+  private computeClampedPitchRad(
+    m: MechRuntimeState,
+    enemy: MechRuntimeState | null,
+    weaponForArc: PrimaryWeaponId
+  ): number {
+    if (!enemy) return 0;
+    const rawDeg = getAimPitchDeg(m.x, m.y, m.z + 15, enemy.x, enemy.y, enemy.z + 15);
+    const { minPitchDeg, maxPitchDeg } = getWeaponPitchLimits(m.chassisId, weaponForArc);
+    const clamped = Math.max(minPitchDeg, Math.min(maxPitchDeg, rawDeg));
+    return (clamped * Math.PI) / 180;
   }
 
   private applyDamageToMech(
@@ -253,7 +270,7 @@ export class BattleSimulation {
           this.state.shockwaves.push({
             x: target.x,
             y: target.y,
-            z: 18,
+            z: target.z + 18,
             maxRadius: 42,
             colorKey: 'plasma',
             life: 0.34,
@@ -273,7 +290,6 @@ export class BattleSimulation {
       attacker.stats.dmgDealt += dmg;
     }
 
-    // Apply EMP thermal spike & FCS jamming if applicable
     if (opts?.empHeat && opts.empHeat > 0) {
       const addedHeat = Math.round(opts.empHeat * arm.empResist);
       const wasOver = target.overheated;
@@ -288,6 +304,7 @@ export class BattleSimulation {
         this.state.popups.push({
           x: target.x,
           y: target.y - CHASSIS_CATALOG[target.chassisId].radius - 18,
+          z: target.z + 44,
           text: `EMP +${addedHeat}熱`,
           life: 0.8,
           maxLife: 0.8,
@@ -300,6 +317,7 @@ export class BattleSimulation {
       this.state.popups.push({
         x: target.x + (this.rng.next() - 0.5) * 14,
         y: target.y - CHASSIS_CATALOG[target.chassisId].radius - 6,
+        z: target.z + 38,
         text: shielded ? `盾-${dmg}` : `-${dmg}`,
         life: 0.65,
         maxLife: 0.65,
@@ -310,13 +328,13 @@ export class BattleSimulation {
     if (target.hp <= 0) {
       target.alive = false;
       target.shieldActive = false;
-      this.spawnParticles(target.x, target.y, 28, 'enemy', 180, 0.7, 16, 55);
-      this.spawnParticles(target.x, target.y, 12, 'warning', 140, 0.55, 18, 45);
+      this.spawnParticles(target.x, target.y, 28, 'enemy', 180, 0.7, target.z + 16, 55);
+      this.spawnParticles(target.x, target.y, 12, 'warning', 140, 0.55, target.z + 18, 45);
       if (this.emitVfx) {
         this.state.shockwaves.push({
           x: target.x,
           y: target.y,
-          z: 14,
+          z: target.z + 14,
           maxRadius: 56,
           colorKey: 'warning',
           life: 0.42,
@@ -361,7 +379,7 @@ export class BattleSimulation {
       }
     }
 
-    // 2. Update Mechs
+    // 2. Update Mechs (with true terrain elevation Z & slope speed physics)
     for (const m of s.mechs) {
       if (!m.alive) continue;
       const ch = CHASSIS_CATALOG[m.chassisId];
@@ -396,7 +414,7 @@ export class BattleSimulation {
         }
       }
 
-      // ECM Jammer activation (requires auxModule === 'ecm')
+      // ECM Jammer activation
       if (
         m.intent.activateEcm &&
         m.auxModule === 'ecm' &&
@@ -412,7 +430,7 @@ export class BattleSimulation {
           s.shockwaves.push({
             x: m.x,
             y: m.y,
-            z: 20,
+            z: m.z + 20,
             maxRadius: 125,
             colorKey: 'emp',
             life: 0.48,
@@ -421,7 +439,7 @@ export class BattleSimulation {
         }
       }
 
-      // EN Regen (reduced while shield active)
+      // EN Regen
       const enRegenRate = m.shieldActive ? eff.enRegen * 0.35 : eff.enRegen;
       m.en = Math.min(m.enMax, m.en + enRegenRate * dt);
 
@@ -448,7 +466,7 @@ export class BattleSimulation {
         m.angle = normAngle(m.angle + eff.turnRate * dt);
       }
 
-      // Jump Jet trigger (bipedal chassis only; vaults low cover & dodges low projectiles)
+      // Jump Jet trigger (bipedal chassis only; vaults low cover & leaps onto hills)
       if (m.intent.jumpDir && ch.canJump && m.jumpCd <= 0 && m.dashTimer <= 0 && m.en >= 45 && !m.overheated) {
         const offsets = { fwd: 0, right: Math.PI / 2, back: Math.PI, left: -Math.PI / 2 };
         const jAngle = m.angle + offsets[m.intent.jumpDir];
@@ -458,7 +476,7 @@ export class BattleSimulation {
         m.jumpTimer = 0.44;
         m.jumpVx = Math.cos(jAngle) * (eff.speed * 1.9);
         m.jumpVy = Math.sin(jAngle) * (eff.speed * 1.9);
-        this.spawnParticles(m.x, m.y, 12, 'accent', 140, 0.35, 8, 22);
+        this.spawnParticles(m.x, m.y, 12, 'accent', 140, 0.35, m.z + 8, 22);
       }
 
       // Boost Dash trigger
@@ -471,11 +489,12 @@ export class BattleSimulation {
         m.dashTimer = 0.22;
         m.dashVx = Math.cos(dAngle) * ch.dashSpeed;
         m.dashVy = Math.sin(dAngle) * ch.dashSpeed;
-        this.spawnParticles(m.x, m.y, 10, 'player', 130, 0.3, 12, 16);
+        this.spawnParticles(m.x, m.y, 10, 'player', 130, 0.3, m.z + 12, 16);
       }
 
-      // Velocity & Movement
+      // Velocity & Movement (with natural alien terrain slope scaling)
       const moveScale = m.overheated ? 0.65 : 1.0;
+      const curGroundZ = getTerrainHeight(s.arena, m.x, m.y);
       if (m.jumpTimer > 0) {
         m.jumpTimer = Math.max(0, m.jumpTimer - dt);
         m.vx = m.jumpVx;
@@ -493,10 +512,20 @@ export class BattleSimulation {
         const dy = fy + ry;
         const mag = Math.hypot(dx, dy);
         if (mag > 0.001) {
+          const ux = dx / mag;
+          const uy = dy / mag;
+          const aheadZ = getTerrainHeight(s.arena, m.x + ux * 16, m.y + uy * 16);
+          const slope = (aheadZ - curGroundZ) / 16;
+          let slopeFactor = 1.0;
+          if (slope > 0.04) {
+            slopeFactor = m.chassisId === 'hover' ? Math.max(0.95, 1 - slope * 0.12) : Math.max(0.84, 1 - slope * 0.45);
+          } else if (slope < -0.04) {
+            slopeFactor = Math.min(1.07, 1 - slope * 0.18);
+          }
           const speedBoost = Math.min(1.25, mag);
-          const sp = eff.speed * moveScale * speedBoost * (m.intent.moveFwd < 0 ? 0.85 : 1.0);
-          m.vx = (dx / mag) * sp;
-          m.vy = (dy / mag) * sp;
+          const sp = eff.speed * moveScale * slopeFactor * speedBoost * (m.intent.moveFwd < 0 ? 0.85 : 1.0);
+          m.vx = ux * sp;
+          m.vy = uy * sp;
         } else {
           m.vx *= 0.8;
           m.vy *= 0.8;
@@ -511,11 +540,18 @@ export class BattleSimulation {
       m.x = Math.max(pad, Math.min(s.arena.width - pad, m.x));
       m.y = Math.max(pad, Math.min(s.arena.height - pad, m.y));
 
-      // Obstacle collisions (skip low cover while airborne via JUMP_JET!)
+      // Obstacle collisions (skip low rock mounds while airborne via JUMP_JET!)
       for (const ob of s.arena.obstacles) {
         if (m.jumpTimer > 0 && ob.low) continue;
         resolveCircleRect(m, ob);
       }
+
+      // Sync true 3D mech altitude (terrain height + jump arc + hover float)
+      const nextGroundZ = getTerrainHeight(s.arena, m.x, m.y);
+      const jumpArcZ =
+        m.jumpTimer > 0 ? Math.max(0, 4 * 46 * (1 - m.jumpTimer / 0.44) * (m.jumpTimer / 0.44)) : 0;
+      const hoverZ = m.chassisId === 'hover' ? 4 : 0;
+      m.z = nextGroundZ + jumpArcZ + hoverZ;
 
       // Weapons (suppressed while overheated or actively venting heat)
       if (!m.overheated && !m.intent.coolVent) {
@@ -544,21 +580,26 @@ export class BattleSimulation {
       }
     }
 
-    // 4. Update Projectiles
+    // 4. Update Projectiles (Full 3D Z-ballistics, hillside impact & 3D rock clearance!)
     for (let i = s.projectiles.length - 1; i >= 0; i--) {
       const p = s.projectiles[i];
       p.life -= dt;
 
-      // Mortar shell detonates on arrival (life <= 0) with high-arc splash damage!
+      // Mortar shell flies in high parabolic arc OVER hills and rocks, detonating on arrival!
       if (p.kind === 'mortar') {
+        const frac = p.maxLife ? Math.max(0, Math.min(1, 1 - p.life / p.maxLife)) : 0.5;
+        const sz = p.startZ ?? 20;
+        const ez = p.endZ ?? 6;
+        p.z = sz + (ez - sz) * frac + Math.sin(frac * Math.PI) * 108;
         if (this.emitVfx && p.trail) {
-          p.trail.push({ x: p.x, y: p.y });
+          p.trail.push({ x: p.x, y: p.y, z: p.z });
           if (p.trail.length > 16) p.trail.shift();
         }
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         if (p.life <= 0) {
-          const blastR = p.blastRadius ?? 60;
+          const impactZ = getTerrainHeight(s.arena, p.x, p.y);
+          const blastR = p.blastRadius ?? 66;
           const owner = s.mechs.find((m) => m.id === p.ownerId) ?? null;
           for (const m of s.mechs) {
             if (!m.alive || m.team === p.team) continue;
@@ -568,12 +609,12 @@ export class BattleSimulation {
               this.applyDamageToMech(m, p.dmg * falloff, owner, { isSplash: true, hitColor: 'warning' });
             }
           }
-          this.spawnParticles(p.x, p.y, 18, 'warning', 155, 0.48, 8, 52);
+          this.spawnParticles(p.x, p.y, 18, 'warning', 155, 0.48, impactZ + 8, 52);
           if (this.emitVfx) {
             s.shockwaves.push({
               x: p.x,
               y: p.y,
-              z: 6,
+              z: impactZ + 4,
               maxRadius: blastR,
               colorKey: 'warning',
               life: 0.36,
@@ -594,8 +635,8 @@ export class BattleSimulation {
         const target =
           s.mechs.find((m) => m.id === p.targetId && m.alive) ||
           s.mechs.find((m) => m.team !== p.team && m.alive);
-        // Enemy ECM Jammer disrupts homing lock!
         const jammed = target ? target.ecmTimer > 0 : false;
+        const groundHere = getTerrainHeight(s.arena, p.x, p.y);
         if (target && !jammed) {
           const desired = Math.atan2(target.y - p.y, target.x - p.x);
           const diff = normAngle(desired - p.angle);
@@ -603,35 +644,55 @@ export class BattleSimulation {
           p.angle = normAngle(p.angle + Math.max(-maxT, Math.min(maxT, diff)));
           p.vx = Math.cos(p.angle) * p.speed;
           p.vy = Math.sin(p.angle) * p.speed;
+          // Terrain-following cruise altitude
+          const distToTarget = dist2D(p.x, p.y, target.x, target.y);
+          const desiredZ =
+            distToTarget < 75 ? target.z + 15 : Math.max(target.z + 16, groundHere + 22);
+          p.vz = (desiredZ - p.z) * 5.0;
         } else if (jammed) {
           p.angle = normAngle(p.angle + Math.sin(s.time * 18 + p.id) * 1.4 * dt);
           p.vx = Math.cos(p.angle) * p.speed;
           p.vy = Math.sin(p.angle) * p.speed;
+          p.vz = (groundHere + 26 - p.z) * 3.0;
         }
         if (this.emitVfx && p.trail) {
-          p.trail.push({ x: p.x, y: p.y });
+          p.trail.push({ x: p.x, y: p.y, z: p.z });
           if (p.trail.length > 14) p.trail.shift();
         }
       }
 
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+      p.z += p.vz * dt;
 
       if (p.x < 6 || p.x > s.arena.width - 6 || p.y < 6 || p.y > s.arena.height - 6) {
-        this.spawnParticles(p.x, p.y, 4, 'muted', 60, 0.22);
+        this.spawnParticles(p.x, p.y, 4, 'muted', 60, 0.22, p.z);
         s.projectiles.splice(i, 1);
         continue;
       }
 
+      const groundZ = getTerrainHeight(s.arena, p.x, p.y);
+
+      // Direct-fire hillside impact!
+      if (p.kind !== 'missile' && p.kind !== 'emp' && p.z < groundZ + 1.5) {
+        this.spawnParticles(p.x, p.y, p.kind === 'mg' ? 4 : 8, 'muted', 85, 0.26, groundZ + 2, 34);
+        s.projectiles.splice(i, 1);
+        continue;
+      }
+
+      // 3D Rock formation occlusion (high-ground shots cleanly clear low rocks!)
       let blocked = false;
       for (const ob of s.arena.obstacles) {
         if (p.x >= ob.x && p.x <= ob.x + ob.w && p.y >= ob.y && p.y <= ob.y + ob.h) {
-          blocked = true;
-          break;
+          const rockTop = groundZ + (ob.low ? 16 : 46);
+          if (p.z < rockTop) {
+            blocked = true;
+            break;
+          }
         }
       }
       if (blocked) {
-        this.spawnParticles(p.x, p.y, p.kind === 'mg' ? 4 : 9, p.kind === 'emp' ? 'emp' : 'warning', 95, 0.28);
+        this.spawnParticles(p.x, p.y, p.kind === 'mg' ? 4 : 9, p.kind === 'emp' ? 'emp' : 'warning', 95, 0.28, p.z);
         s.projectiles.splice(i, 1);
         continue;
       }
@@ -639,12 +700,16 @@ export class BattleSimulation {
       let hitMech: MechRuntimeState | null = null;
       for (const m of s.mechs) {
         if (!m.alive || m.team === p.team) continue;
-        // Airborne mechs dodge flat non-homing shots briefly
         if (m.jumpTimer > 0 && p.kind !== 'missile' && p.kind !== 'emp') continue;
         const r = CHASSIS_CATALOG[m.chassisId].radius;
         if (dist2D(p.x, p.y, m.x, m.y) <= r + p.radius) {
-          hitMech = m;
-          break;
+          // 3D altitude check: shots flying over/under due to steep elevation/depression miss cleanly!
+          const zLow = m.z - 5;
+          const zHigh = m.z + 33;
+          if (p.kind === 'missile' || p.kind === 'emp' || (p.z >= zLow && p.z <= zHigh)) {
+            hitMech = m;
+            break;
+          }
         }
       }
 
@@ -660,13 +725,14 @@ export class BattleSimulation {
           p.kind === 'mg' || p.kind === 'shotgun' ? 5 : 13,
           p.kind === 'emp' ? 'emp' : p.kind === 'plasma' ? 'plasma' : 'warning',
           120,
-          0.32
+          0.32,
+          p.z
         );
         if (p.kind === 'emp' && this.emitVfx) {
           s.shockwaves.push({
             x: p.x,
             y: p.y,
-            z: 16,
+            z: hitMech.z + 16,
             maxRadius: 46,
             colorKey: 'emp',
             life: 0.34,
@@ -677,7 +743,7 @@ export class BattleSimulation {
       }
     }
 
-    // 5. Update VFX (zero RNG usage in ambient smoke to preserve strict determinism)
+    // 5. Update VFX
     if (this.emitVfx) {
       this.smokeAccum += dt;
       if (this.smokeAccum >= 0.14) {
@@ -688,7 +754,7 @@ export class BattleSimulation {
             s.particles.push({
               x: m.x + Math.cos(ang) * 5,
               y: m.y + Math.sin(ang) * 5,
-              z: 8,
+              z: m.z + 8,
               vx: Math.cos(ang) * 10,
               vy: Math.sin(ang) * 10,
               vz: 30,
@@ -702,7 +768,7 @@ export class BattleSimulation {
             s.particles.push({
               x: m.x + Math.cos(ang) * 4,
               y: m.y + Math.sin(ang) * 4,
-              z: 18,
+              z: m.z + 18,
               vx: Math.cos(ang) * 14,
               vy: Math.sin(ang) * 14,
               vz: 26,
@@ -772,8 +838,9 @@ export class BattleSimulation {
     const ch = CHASSIS_CATALOG[m.chassisId];
     const s = this.state;
     const spreadFactor = this.getSpreadFactor(m, enemy);
+    const muzzleZ = m.z + 15;
 
-    // Pulse MG (always available as standard fallback, strongest when primary === 'mg')
+    // Pulse MG (clamped to chassis pitch arc)
     if (m.intent.fireMG && m.mgCd <= 0) {
       const spec = PRIMARY_WEAPONS.mg;
       const dmg = m.primaryWeapon === 'mg' ? spec.dmg : Math.round(spec.dmg * 0.78);
@@ -783,6 +850,8 @@ export class BattleSimulation {
       m.muzzleFlashTimer = 0.08;
       m.muzzleFlashKind = 'mg';
       const a = m.angle + (this.rng.next() - 0.5) * spec.spread * spreadFactor;
+      const pitch = this.computeClampedPitchRad(m, enemy, 'mg');
+      const cosP = Math.cos(pitch);
       s.projectiles.push({
         id: s.nextProjId++,
         kind: 'mg',
@@ -790,8 +859,10 @@ export class BattleSimulation {
         ownerId: m.id,
         x: m.x + Math.cos(m.angle) * (ch.radius + 6),
         y: m.y + Math.sin(m.angle) * (ch.radius + 6),
-        vx: Math.cos(a) * spec.speed,
-        vy: Math.sin(a) * spec.speed,
+        z: muzzleZ,
+        vx: Math.cos(a) * cosP * spec.speed,
+        vy: Math.sin(a) * cosP * spec.speed,
+        vz: Math.sin(pitch) * spec.speed,
         speed: spec.speed,
         angle: a,
         turnRate: 0,
@@ -803,7 +874,7 @@ export class BattleSimulation {
       m.stats.shots += 1;
     }
 
-    // Shotgun (strongest when primary === 'shotgun', or lighter tactical burst otherwise)
+    // Shotgun (generous close-quarters pitch arc)
     if (m.intent.fireShotgun && m.shotgunCd <= 0) {
       const spec = PRIMARY_WEAPONS.shotgun;
       const dmg = m.primaryWeapon === 'shotgun' ? spec.dmg : Math.round(spec.dmg * 0.75);
@@ -812,6 +883,8 @@ export class BattleSimulation {
       if (m.heat >= 100) m.overheated = true;
       m.muzzleFlashTimer = 0.11;
       m.muzzleFlashKind = 'shotgun';
+      const pitch = this.computeClampedPitchRad(m, enemy, 'shotgun');
+      const cosP = Math.cos(pitch);
       for (let k = 0; k < spec.pellets; k++) {
         const frac = (k / (spec.pellets - 1) - 0.5) * spec.spread;
         const jitter = (this.rng.next() - 0.5) * 0.04 * spreadFactor;
@@ -823,21 +896,23 @@ export class BattleSimulation {
           ownerId: m.id,
           x: m.x + Math.cos(m.angle) * (ch.radius + 5),
           y: m.y + Math.sin(m.angle) * (ch.radius + 5),
-          vx: Math.cos(a) * spec.speed,
-          vy: Math.sin(a) * spec.speed,
+          z: muzzleZ,
+          vx: Math.cos(a) * cosP * spec.speed,
+          vy: Math.sin(a) * cosP * spec.speed,
+          vz: Math.sin(pitch) * spec.speed,
           speed: spec.speed,
           angle: a,
           turnRate: 0,
           dmg,
           radius: 3,
-          life: 0.42, // Short-range punch
+          life: 0.42,
           targetId: null
         });
         m.stats.shots += 1;
       }
     }
 
-    // Heavy Plasma
+    // Heavy Plasma (clamped to chassis turret pitch arc)
     if (m.intent.firePlasma && m.plasmaCd <= 0) {
       const spec = PRIMARY_WEAPONS.plasma;
       const dmg = m.primaryWeapon === 'plasma' ? spec.dmg : Math.round(spec.dmg * 0.8);
@@ -847,6 +922,8 @@ export class BattleSimulation {
       m.muzzleFlashTimer = 0.13;
       m.muzzleFlashKind = 'plasma';
       const a = m.angle + (this.rng.next() - 0.5) * spec.spread * spreadFactor;
+      const pitch = this.computeClampedPitchRad(m, enemy, 'plasma');
+      const cosP = Math.cos(pitch);
       s.projectiles.push({
         id: s.nextProjId++,
         kind: 'plasma',
@@ -854,8 +931,10 @@ export class BattleSimulation {
         ownerId: m.id,
         x: m.x + Math.cos(m.angle) * (ch.radius + 7),
         y: m.y + Math.sin(m.angle) * (ch.radius + 7),
-        vx: Math.cos(a) * spec.speed,
-        vy: Math.sin(a) * spec.speed,
+        z: muzzleZ,
+        vx: Math.cos(a) * cosP * spec.speed,
+        vy: Math.sin(a) * cosP * spec.speed,
+        vz: Math.sin(pitch) * spec.speed,
         speed: spec.speed,
         angle: a,
         turnRate: 0,
@@ -867,7 +946,7 @@ export class BattleSimulation {
       m.stats.shots += 1;
     }
 
-    // Sniper Laser (instant raycast beam — strongest when primary === 'laser')
+    // Sniper Laser (true 3D raycast beam obeying terrain hills, 3D rocks & chassis pitch arc!)
     if (m.intent.fireLaser && m.laserCd <= 0) {
       const spec = PRIMARY_WEAPONS.laser;
       const dmg = m.primaryWeapon === 'laser' ? spec.dmg : Math.round(spec.dmg * 0.72);
@@ -880,61 +959,85 @@ export class BattleSimulation {
       m.stats.shots += 1;
 
       const a = m.angle + (this.rng.next() - 0.5) * spec.spread * spreadFactor;
+      const pitch = this.computeClampedPitchRad(m, enemy, 'laser');
+      const dxDir = Math.cos(a) * Math.cos(pitch);
+      const dyDir = Math.sin(a) * Math.cos(pitch);
+      const dzDir = Math.sin(pitch);
+
       const startX = m.x + Math.cos(m.angle) * (ch.radius + 8);
       const startY = m.y + Math.sin(m.angle) * (ch.radius + 8);
+      const startZ = muzzleZ + 2;
       const stepDist = 6;
       let endX = startX;
       let endY = startY;
+      let endZ = startZ;
       let hitTarget: MechRuntimeState | null = null;
 
       for (let d = stepDist; d <= maxRange; d += stepDist) {
-        const px = startX + Math.cos(a) * d;
-        const py = startY + Math.sin(a) * d;
+        const px = startX + dxDir * d;
+        const py = startY + dyDir * d;
+        const pz = startZ + dzDir * d;
         if (px < 6 || px > s.arena.width - 6 || py < 6 || py > s.arena.height - 6) {
           endX = px;
           endY = py;
+          endZ = pz;
+          break;
+        }
+        const gZ = getTerrainHeight(s.arena, px, py);
+        if (pz < gZ + 1.5) {
+          endX = px;
+          endY = py;
+          endZ = gZ + 1.5;
+          this.spawnParticles(px, py, 6, 'laser', 100, 0.25, endZ);
           break;
         }
         let wallHit = false;
         for (const ob of s.arena.obstacles) {
           if (px >= ob.x && px <= ob.x + ob.w && py >= ob.y && py <= ob.y + ob.h) {
-            wallHit = true;
-            break;
+            if (pz < gZ + (ob.low ? 16 : 46)) {
+              wallHit = true;
+              break;
+            }
           }
         }
         if (wallHit) {
           endX = px;
           endY = py;
-          this.spawnParticles(px, py, 7, 'laser', 110, 0.28);
+          endZ = pz;
+          this.spawnParticles(px, py, 7, 'laser', 110, 0.28, pz);
           break;
         }
         for (const cand of s.mechs) {
           if (!cand.alive || cand.team === m.team) continue;
           const r = CHASSIS_CATALOG[cand.chassisId].radius + 3;
-          if (dist2D(px, py, cand.x, cand.y) <= r) {
+          if (dist2D(px, py, cand.x, cand.y) <= r && pz >= cand.z - 5 && pz <= cand.z + 34) {
             hitTarget = cand;
             endX = px;
             endY = py;
+            endZ = pz;
             break;
           }
         }
         if (hitTarget) break;
         endX = px;
         endY = py;
+        endZ = pz;
       }
 
       if (hitTarget) {
         this.applyDamageToMech(hitTarget, dmg, m, { hitColor: 'laser' });
-        this.spawnParticles(endX, endY, 12, 'laser', 145, 0.34);
+        this.spawnParticles(endX, endY, 12, 'laser', 145, 0.34, endZ);
       }
 
       if (this.emitVfx) {
         s.beams.push({
           x1: startX,
           y1: startY,
+          z1: startZ,
           x2: endX,
           y2: endY,
-          z: 17,
+          z2: endZ,
+          z: startZ,
           colorKey: m.team === 'player' ? 'laser' : 'enemy',
           width: m.primaryWeapon === 'laser' ? 4.4 : 2.8,
           life: 0.24,
@@ -943,13 +1046,13 @@ export class BattleSimulation {
       }
     }
 
-    // Beam Blade Melee Slash (close-range shield-breaking crescent arc!)
-    if (m.intent.meleeSlash && m.bladeCd <= 0 && m.en >= (PRIMARY_WEAPONS.blade.enCost ?? 14)) {
+    // Beam Blade Melee Slash (close-range 3D elevation tolerant arc)
+    if (m.intent.meleeSlash && m.bladeCd <= 0 && m.en >= (PRIMARY_WEAPONS.blade.enCost ?? 10)) {
       const spec = PRIMARY_WEAPONS.blade;
       const dmg = m.primaryWeapon === 'blade' ? spec.dmg : Math.round(spec.dmg * 0.65);
-      const reach = spec.range ?? 78;
+      const reach = spec.range ?? 86;
       m.bladeCd = spec.cd;
-      m.en -= spec.enCost ?? 14;
+      m.en -= spec.enCost ?? 10;
       m.heat = Math.min(100, m.heat + spec.heat);
       if (m.heat >= 100) m.overheated = true;
       m.muzzleFlashTimer = 0.16;
@@ -960,6 +1063,7 @@ export class BattleSimulation {
         s.slashes.push({
           x: m.x,
           y: m.y,
+          z: m.z + 16,
           angle: m.angle,
           radius: reach,
           arc: 1.95,
@@ -972,20 +1076,20 @@ export class BattleSimulation {
       for (const cand of s.mechs) {
         if (!cand.alive || cand.team === m.team) continue;
         const d = dist2D(m.x, m.y, cand.x, cand.y);
-        if (d <= reach + CHASSIS_CATALOG[cand.chassisId].radius) {
+        if (d <= reach + CHASSIS_CATALOG[cand.chassisId].radius && Math.abs(cand.z - m.z) <= 30) {
           const rel = Math.abs(normAngle(Math.atan2(cand.y - m.y, cand.x - m.x) - m.angle));
           if (rel <= 1.05) {
             this.applyDamageToMech(cand, dmg, m, {
               shieldBreakMult: spec.shieldBreakMult ?? 1.85,
               hitColor: 'blade'
             });
-            this.spawnParticles(cand.x, cand.y, 14, 'blade', 150, 0.36);
+            this.spawnParticles(cand.x, cand.y, 14, 'blade', 150, 0.36, cand.z + 16);
           }
         }
       }
     }
 
-    // Homing Missile (requires secondary missile / heavy_missile and ammo > 0)
+    // Homing Missile (terrain-following, unaffected by turret pitch limits!)
     if (
       m.intent.fireMissile &&
       m.missileCd <= 0 &&
@@ -1011,8 +1115,10 @@ export class BattleSimulation {
           ownerId: m.id,
           x: m.x + Math.cos(launchAngle) * (ch.radius + 5),
           y: m.y + Math.sin(launchAngle) * (ch.radius + 5),
+          z: m.z + 22,
           vx: Math.cos(launchAngle) * spec.speed,
           vy: Math.sin(launchAngle) * spec.speed,
+          vz: 26,
           speed: spec.speed,
           angle: launchAngle,
           turnRate: spec.turnRate,
@@ -1027,7 +1133,7 @@ export class BattleSimulation {
       }
     }
 
-    // EMP Pulse Pod (requires secondary === 'emp' and ammo > 0)
+    // EMP Pulse Pod (guided, unaffected by pitch limits)
     if (m.intent.fireEmp && m.empCd <= 0 && m.missiles > 0 && m.secondaryWeapon === 'emp') {
       const spec = SECONDARY_WEAPONS.emp;
       m.missiles -= 1;
@@ -1044,8 +1150,10 @@ export class BattleSimulation {
         ownerId: m.id,
         x: m.x + Math.cos(launchAngle) * (ch.radius + 6),
         y: m.y + Math.sin(launchAngle) * (ch.radius + 6),
+        z: m.z + 20,
         vx: Math.cos(launchAngle) * spec.speed,
         vy: Math.sin(launchAngle) * spec.speed,
+        vz: 18,
         speed: spec.speed,
         angle: launchAngle,
         turnRate: spec.turnRate,
@@ -1053,14 +1161,14 @@ export class BattleSimulation {
         radius: 6,
         life: 2.6,
         maxLife: 2.6,
-        empHeat: spec.empHeat ?? 42,
+        empHeat: spec.empHeat ?? 46,
         targetId: enemy ? enemy.id : null,
         trail: this.emitVfx ? [] : undefined
       });
       m.stats.shots += 1;
     }
 
-    // Artillery Mortar (requires secondary === 'mortar' and ammo > 0; flies OVER all walls!)
+    // Artillery Mortar (flies high OVER hills and crags!)
     if (m.intent.fireMortar && m.mortarCd <= 0 && m.missiles > 0 && m.secondaryWeapon === 'mortar') {
       const spec = SECONDARY_WEAPONS.mortar;
       m.missiles -= 1;
@@ -1081,6 +1189,8 @@ export class BattleSimulation {
       const d = Math.max(60, dist2D(m.x, m.y, clampedTx, clampedTy));
       const flightTime = Math.max(0.45, Math.min(2.1, d / spec.speed));
       const ang = Math.atan2(clampedTy - m.y, clampedTx - m.x);
+      const startZ = m.z + 22;
+      const endZ = getTerrainHeight(s.arena, clampedTx, clampedTy) + 4;
 
       s.projectiles.push({
         id: s.nextProjId++,
@@ -1089,8 +1199,10 @@ export class BattleSimulation {
         ownerId: m.id,
         x: m.x,
         y: m.y,
+        z: startZ,
         vx: (clampedTx - m.x) / flightTime,
         vy: (clampedTy - m.y) / flightTime,
+        vz: 0,
         speed: d / flightTime,
         angle: ang,
         turnRate: 0,
@@ -1098,8 +1210,10 @@ export class BattleSimulation {
         radius: 6,
         life: flightTime,
         maxLife: flightTime,
+        startZ,
+        endZ,
         highAltitude: true,
-        blastRadius: spec.blastRadius ?? 60,
+        blastRadius: spec.blastRadius ?? 66,
         targetX: clampedTx,
         targetY: clampedTy,
         targetId: enemy ? enemy.id : null,
@@ -1136,10 +1250,6 @@ export class BattleSimulation {
   }
 }
 
-/**
- * Headless ultra-fast deterministic battle resolver for Grand Strategy auto-resolve
- * and automated test balancing suites (typically finishes in < 5ms).
- */
 export function autoResolveBattle(
   arena: ArenaDef,
   playerUnits: MechSpawnConfig[],
