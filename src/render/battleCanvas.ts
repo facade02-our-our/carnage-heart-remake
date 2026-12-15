@@ -1,0 +1,587 @@
+import { CHASSIS_CATALOG } from '../core/battle/chassis.ts';
+import { selectTargetForMech } from '../core/chips/vm.ts';
+import type { ArenaDef, BattleState, ChipCell, MechRuntimeState } from '../core/types.ts';
+
+export interface RenderOverlays {
+  showRadar: boolean;
+  showVectors: boolean;
+  showThreat: boolean;
+  focusedMechId: string | null;
+  selectedCell: ChipCell | null;
+}
+
+interface PaletteColors {
+  isLight: boolean;
+  bg: string;
+  gridLine: string;
+  gridMajor: string;
+  highCoverFill: string;
+  highCoverStroke: string;
+  lowCoverFill: string;
+  lowCoverStroke: string;
+  fg: string;
+  muted: string;
+  player: string;
+  enemy: string;
+  success: string;
+  warning: string;
+  plasma: string;
+  accent: string;
+}
+
+function readPaletteColors(): PaletteColors {
+  const cs = getComputedStyle(document.documentElement);
+  const get = (name: string, fb: string) => (cs.getPropertyValue(name) || '').trim() || fb;
+  const isLight = document.documentElement.classList.contains('light');
+  return {
+    isLight,
+    bg: get('--content', isLight ? '#f4f6f9' : '#0f1620'),
+    gridLine: isLight ? 'rgba(15, 23, 42, 0.065)' : 'rgba(226, 232, 240, 0.06)',
+    gridMajor: isLight ? 'rgba(15, 23, 42, 0.13)' : 'rgba(226, 232, 240, 0.13)',
+    highCoverFill: get('--card', isLight ? '#cbd5e1' : '#1f2937'),
+    highCoverStroke: get('--border', isLight ? '#64748b' : '#475569'),
+    lowCoverFill: isLight ? 'rgba(245, 158, 11, 0.12)' : 'rgba(245, 158, 11, 0.11)',
+    lowCoverStroke: get('--warning', '#f59e0b'),
+    fg: get('--foreground', isLight ? '#0f172a' : '#e6edf6'),
+    muted: get('--muted-foreground', isLight ? '#64748b' : '#94a3b8'),
+    player: get('--chart-1', '#38bdf8'),
+    enemy: get('--error', '#ef4444'),
+    success: get('--success', '#22c55e'),
+    warning: get('--warning', '#f59e0b'),
+    plasma: get('--chart-4', '#06b6d4'),
+    accent: get('--primary', '#38bdf8')
+  };
+}
+
+/**
+ * Low-overhead Canvas 2D renderer tailored for integrated-GPU Windows laptops.
+ * Static arena floor, measurement grid, and cover obstacles are cached onto an
+ * offscreen canvas and only redrawn on arena or theme change.
+ */
+export class BattleCanvasRenderer {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly bgCache: HTMLCanvasElement;
+  private cachedArenaKey = '';
+  private colors: PaletteColors;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D context unavailable');
+    this.ctx = ctx;
+    this.bgCache = document.createElement('canvas');
+    this.colors = readPaletteColors();
+  }
+
+  public invalidateTheme(): void {
+    this.colors = readPaletteColors();
+    this.cachedArenaKey = '';
+  }
+
+  private ensureBackgroundCache(arena: ArenaDef): void {
+    const key = `${arena.id}:${arena.width}x${arena.height}:${this.colors.isLight ? 'L' : 'D'}:${this.colors.bg}`;
+    if (this.cachedArenaKey === key) return;
+    this.cachedArenaKey = key;
+
+    this.bgCache.width = arena.width;
+    this.bgCache.height = arena.height;
+    const bctx = this.bgCache.getContext('2d')!;
+    const c = this.colors;
+
+    bctx.fillStyle = c.bg;
+    bctx.fillRect(0, 0, arena.width, arena.height);
+
+    // Tactical measurement grid (40m minor, 120m major)
+    bctx.lineWidth = 1;
+    for (let x = 40; x < arena.width; x += 40) {
+      bctx.strokeStyle = x % 120 === 0 ? c.gridMajor : c.gridLine;
+      bctx.beginPath();
+      bctx.moveTo(x, 0);
+      bctx.lineTo(x, arena.height);
+      bctx.stroke();
+    }
+    for (let y = 40; y < arena.height; y += 40) {
+      bctx.strokeStyle = y % 120 === 0 ? c.gridMajor : c.gridLine;
+      bctx.beginPath();
+      bctx.moveTo(0, y);
+      bctx.lineTo(arena.width, y);
+      bctx.stroke();
+    }
+
+    // Outer frame
+    bctx.strokeStyle = c.highCoverStroke;
+    bctx.lineWidth = 4;
+    bctx.strokeRect(4, 4, arena.width - 8, arena.height - 8);
+
+    // Cover blocks (distinguish High Wall vs Low Jumpable Cover)
+    for (const ob of arena.obstacles) {
+      if (ob.low) {
+        bctx.fillStyle = c.lowCoverFill;
+        bctx.strokeStyle = c.lowCoverStroke;
+        bctx.lineWidth = 1.6;
+        bctx.setLineDash([5, 4]);
+        bctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+        bctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+        bctx.setLineDash([]);
+        bctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
+        bctx.fillStyle = c.lowCoverStroke;
+        bctx.textAlign = 'center';
+        bctx.textBaseline = 'middle';
+        bctx.fillText('矮牆', ob.x + ob.w / 2, ob.y + ob.h / 2);
+      } else {
+        bctx.fillStyle = c.highCoverFill;
+        bctx.strokeStyle = c.highCoverStroke;
+        bctx.lineWidth = 2;
+        bctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+        bctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+        bctx.save();
+        bctx.beginPath();
+        bctx.rect(ob.x, ob.y, ob.w, ob.h);
+        bctx.clip();
+        bctx.strokeStyle = c.gridMajor;
+        bctx.lineWidth = 1;
+        for (let k = -ob.h; k < ob.w + ob.h; k += 12) {
+          bctx.beginPath();
+          bctx.moveTo(ob.x + k, ob.y);
+          bctx.lineTo(ob.x + k - ob.h, ob.y + ob.h);
+          bctx.stroke();
+        }
+        bctx.restore();
+      }
+    }
+  }
+
+  public render(state: BattleState, overlays: RenderOverlays): void {
+    const arena = state.arena;
+    this.ensureBackgroundCache(arena);
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = this.canvas.getBoundingClientRect();
+    const displayW = Math.max(320, Math.floor(rect.width || arena.width));
+    const displayH = Math.round((displayW * arena.height) / arena.width);
+    const targetW = Math.round(displayW * dpr);
+    const targetH = Math.round(displayH * dpr);
+
+    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+      this.canvas.width = targetW;
+      this.canvas.height = targetH;
+    }
+
+    const ctx = this.ctx;
+    const c = this.colors;
+
+    ctx.save();
+    ctx.scale(targetW / arena.width, targetH / arena.height);
+
+    // 1. Blit cached static arena background in one draw call
+    ctx.drawImage(this.bgCache, 0, 0);
+
+    // 2. Sensor overlays & selected chip preview for focused player mech
+    const focusedMech =
+      state.mechs.find((m) => m.id === overlays.focusedMechId && m.alive) ||
+      state.mechs.find((m) => m.team === 'player' && m.alive) ||
+      null;
+
+    if (focusedMech && overlays.showRadar) {
+      this.drawSensorOverlays(ctx, focusedMech, overlays);
+    }
+
+    // 3. Aim vectors & target lock indicator
+    if (overlays.showVectors) {
+      for (const m of state.mechs) {
+        if (!m.alive) continue;
+        ctx.save();
+        ctx.strokeStyle = m.team === 'player' ? c.player : c.enemy;
+        ctx.globalAlpha = 0.28;
+        ctx.setLineDash([5, 5]);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(m.x + Math.cos(m.angle) * 145, m.y + Math.sin(m.angle) * 145);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (focusedMech) {
+        const { enemy, dist } = selectTargetForMech(focusedMech, state.mechs);
+        if (enemy) {
+          ctx.save();
+          ctx.strokeStyle = c.muted;
+          ctx.globalAlpha = 0.3;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(focusedMech.x, focusedMech.y);
+          ctx.lineTo(enemy.x, enemy.y);
+          ctx.stroke();
+          // Target reticle on locked enemy
+          const r = CHASSIS_CATALOG[enemy.chassisId].radius + 7;
+          ctx.globalAlpha = 0.8;
+          ctx.strokeStyle = c.warning;
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.arc(enemy.x, enemy.y, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = '600 12px ui-monospace, Consolas, monospace';
+          ctx.fillStyle = c.muted;
+          ctx.textAlign = 'center';
+          ctx.fillText(`${Math.round(dist)}m`, (focusedMech.x + enemy.x) / 2, (focusedMech.y + enemy.y) / 2 - 5);
+          ctx.restore();
+        }
+      }
+    }
+
+    // 4. Projectiles
+    for (const p of state.projectiles) {
+      if (p.kind === 'missile') {
+        if (p.trail && p.trail.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = p.team === 'player' ? c.warning : c.enemy;
+          ctx.globalAlpha = 0.45;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(p.trail[0].x, p.trail[0].y);
+          for (let k = 1; k < p.trail.length; k++) ctx.lineTo(p.trail[k].x, p.trail[k].y);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle);
+        ctx.fillStyle = c.warning;
+        ctx.beginPath();
+        ctx.moveTo(7, 0);
+        ctx.lineTo(-5, -3.5);
+        ctx.lineTo(-5, 3.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (p.kind === 'plasma') {
+        ctx.save();
+        ctx.fillStyle = c.plasma;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = c.fg;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (p.kind === 'shotgun') {
+        ctx.save();
+        ctx.fillStyle = p.team === 'player' ? c.warning : c.enemy;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.strokeStyle = p.team === 'player' ? c.player : c.warning;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - Math.cos(p.angle) * 11, p.y - Math.sin(p.angle) * 11);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 5. Mechs (destroyed markers first, then ground mechs, then airborne jumpers on top)
+    for (const m of state.mechs) {
+      if (!m.alive) {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.strokeStyle = c.muted;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(m.x - 10, m.y - 10);
+        ctx.lineTo(m.x + 10, m.y + 10);
+        ctx.moveTo(m.x + 10, m.y - 10);
+        ctx.lineTo(m.x - 10, m.y + 10);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    for (const m of state.mechs) {
+      if (m.alive && m.jumpTimer <= 0) this.drawMech(ctx, m, focusedMech?.id === m.id);
+    }
+    for (const m of state.mechs) {
+      if (m.alive && m.jumpTimer > 0) this.drawMech(ctx, m, focusedMech?.id === m.id);
+    }
+
+    // 6. Particles & Damage Popups
+    const colorByKey = (k: string) => {
+      if (k === 'player') return c.player;
+      if (k === 'enemy') return c.enemy;
+      if (k === 'plasma') return c.plasma;
+      if (k === 'accent') return c.accent;
+      if (k === 'muted') return c.muted;
+      return c.warning;
+    };
+
+    for (const pt of state.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = colorByKey(pt.colorKey);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.font = '700 12px ui-monospace, Consolas, monospace';
+    ctx.textAlign = 'center';
+    for (const pop of state.popups) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+      ctx.fillStyle = colorByKey(pop.colorKey);
+      ctx.fillText(pop.text, pop.x, pop.y);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  private drawSensorOverlays(ctx: CanvasRenderingContext2D, mech: MechRuntimeState, overlays: RenderOverlays): void {
+    const c = this.colors;
+    const drawCone = (dir: string, fov: number, range: number, isHit: boolean, isPreview: boolean) => {
+      const offsets: Record<string, number> = { front: 0, right: Math.PI / 2, rear: Math.PI, left: -Math.PI / 2, all: 0 };
+      const base = mech.angle + (offsets[dir] ?? 0);
+      const half = dir === 'all' ? Math.PI : ((fov * Math.PI) / 180) / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(mech.x, mech.y);
+      ctx.arc(mech.x, mech.y, range, base - half, base + half);
+      ctx.closePath();
+      ctx.fillStyle = isHit
+        ? 'rgba(34, 197, 94, 0.14)'
+        : isPreview
+          ? 'rgba(56, 189, 248, 0.12)'
+          : 'rgba(56, 189, 248, 0.08)';
+      ctx.fill();
+      ctx.strokeStyle = isHit ? c.success : c.player;
+      ctx.globalAlpha = isPreview ? 0.78 : 0.45;
+      ctx.setLineDash(isPreview ? [5, 4] : []);
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    const sel = overlays.selectedCell;
+    if (sel) {
+      const p = sel.params || {};
+      if (sel.type === 'SCAN_CONE') {
+        drawCone(String(p.dir || 'front'), Number(p.fov) || 60, Number(p.range) || 280, false, true);
+      } else if (sel.type === 'SCAN_DIST' || sel.type === 'SCAN_ALLY') {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(mech.x, mech.y, Number(p.dist) || 150, 0, Math.PI * 2);
+        ctx.strokeStyle = sel.type === 'SCAN_ALLY' ? c.success : c.player;
+        ctx.globalAlpha = 0.55;
+        ctx.setLineDash([6, 4]);
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.restore();
+      } else if (sel.type === 'SCAN_WALL') {
+        const offsets: Record<string, number> = { front: 0, right: Math.PI / 2, rear: Math.PI, left: -Math.PI / 2 };
+        const ang = mech.angle + (offsets[String(p.dir || 'front')] ?? 0);
+        const range = Number(p.range) || 68;
+        ctx.save();
+        ctx.strokeStyle = c.warning;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([4, 3]);
+        for (const dA of [-0.35, 0, 0.35]) {
+          const r = dA === 0 ? range : range * 0.88;
+          ctx.beginPath();
+          ctx.moveTo(mech.x, mech.y);
+          ctx.lineTo(mech.x + Math.cos(ang + dA) * r, mech.y + Math.sin(ang + dA) * r);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (sel.type === 'SCAN_THREAT' && overlays.showThreat) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(mech.x, mech.y, Number(p.range) || 135, 0, Math.PI * 2);
+        ctx.strokeStyle = c.warning;
+        ctx.globalAlpha = 0.65;
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    for (const sens of mech.lastActiveSensors) {
+      if (sens.kind === 'cone') {
+        drawCone(sens.dir, sens.fov, sens.range, sens.hit, false);
+      } else if (sens.kind === 'wall') {
+        ctx.save();
+        ctx.strokeStyle = sens.hit ? c.enemy : c.muted;
+        ctx.globalAlpha = sens.hit ? 0.85 : 0.35;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(mech.x, mech.y);
+        ctx.lineTo(mech.x + Math.cos(sens.angle) * sens.range, mech.y + Math.sin(sens.angle) * sens.range);
+        ctx.stroke();
+        ctx.restore();
+      } else if (sens.kind === 'threat' && overlays.showThreat) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(mech.x, mech.y, sens.range, 0, Math.PI * 2);
+        ctx.strokeStyle = sens.hit ? c.enemy : c.warning;
+        ctx.globalAlpha = sens.hit ? 0.72 : 0.22;
+        ctx.lineWidth = sens.hit ? 2 : 1;
+        ctx.stroke();
+        ctx.restore();
+      } else if (sens.kind === 'ally') {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(mech.x, mech.y, sens.range, 0, Math.PI * 2);
+        ctx.strokeStyle = sens.hit ? c.success : c.muted;
+        ctx.globalAlpha = sens.hit ? 0.45 : 0.16;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  private drawMech(ctx: CanvasRenderingContext2D, m: MechRuntimeState, isFocused: boolean): void {
+    const c = this.colors;
+    const ch = CHASSIS_CATALOG[m.chassisId];
+    const r = ch.radius;
+    const mainColor = m.team === 'player' ? c.player : c.enemy;
+    const isAirborne = m.jumpTimer > 0;
+    const jumpScale = isAirborne ? 1.24 : 1.0;
+
+    // Focus ring
+    if (isFocused) {
+      ctx.save();
+      ctx.strokeStyle = c.warning;
+      ctx.globalAlpha = 0.75;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, r + 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Active Cool Vent cyan aura
+    if (m.intent.coolVent && !m.overheated) {
+      ctx.save();
+      ctx.strokeStyle = c.plasma;
+      ctx.globalAlpha = 0.65;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, r + 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(m.x, m.y);
+
+    // Shadow (projected further down when airborne)
+    ctx.fillStyle = c.isLight ? 'rgba(0,0,0,0.14)' : 'rgba(0,0,0,0.42)';
+    ctx.beginPath();
+    ctx.arc(isAirborne ? 7 : 2, isAirborne ? 10 : 3, r + 1, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.scale(jumpScale, jumpScale);
+    ctx.rotate(m.angle);
+
+    ctx.fillStyle = mainColor;
+    ctx.strokeStyle = c.fg;
+    ctx.lineWidth = 1.5;
+
+    if (m.chassisId === 'light') {
+      // Swept-wing light bipedal
+      ctx.beginPath();
+      ctx.moveTo(r + 3, 0);
+      ctx.lineTo(-r * 0.7, -r * 0.95);
+      ctx.lineTo(-r * 0.35, 0);
+      ctx.lineTo(-r * 0.7, r * 0.95);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (m.chassisId === 'hover') {
+      // Sleek diamond hovercraft with side thruster pods
+      ctx.beginPath();
+      ctx.moveTo(r + 3, 0);
+      ctx.lineTo(0, -r * 0.95);
+      ctx.lineTo(-r, -r * 0.45);
+      ctx.lineTo(-r * 0.75, 0);
+      ctx.lineTo(-r, r * 0.45);
+      ctx.lineTo(0, r * 0.95);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (m.chassisId === 'quad') {
+      // Spider-legged 4-pod stable chassis
+      ctx.strokeStyle = c.fg;
+      ctx.lineWidth = 2.6;
+      for (const ang of [0.65, 2.45, -0.65, -2.45]) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(ang) * (r + 3), Math.sin(ang) * (r + 3));
+        ctx.stroke();
+      }
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.76, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (m.chassisId === 'heavy') {
+      // Heavy treaded tank-hull
+      ctx.fillStyle = c.highCoverStroke;
+      ctx.fillRect(-r * 0.95, -r * 0.95, r * 1.9, r * 0.4);
+      ctx.fillRect(-r * 0.95, r * 0.55, r * 1.9, r * 0.4);
+      ctx.fillStyle = mainColor;
+      ctx.beginPath();
+      ctx.rect(-r * 0.85, -r * 0.65, r * 1.7, r * 1.3);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Balanced hexagonal bipedal
+      ctx.beginPath();
+      ctx.moveTo(r + 1, -r * 0.36);
+      ctx.lineTo(r + 1, r * 0.36);
+      ctx.lineTo(0, r * 0.95);
+      ctx.lineTo(-r * 0.85, r * 0.65);
+      ctx.lineTo(-r * 0.85, -r * 0.65);
+      ctx.lineTo(0, -r * 0.95);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Main barrel & visor core
+    ctx.fillStyle = c.fg;
+    ctx.fillRect(r * 0.25, -2.5, r * 0.88, 5);
+    ctx.fillStyle = m.overheated ? c.warning : c.bg;
+    ctx.beginPath();
+    ctx.arc(r * 0.12, 0, r * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Overhead mini HP + Heat bars & name
+    const bw = 40;
+    const bx = m.x - bw / 2;
+    const by = m.y - r - 15;
+    ctx.fillStyle = c.isLight ? 'rgba(15,23,42,0.18)' : 'rgba(0,0,0,0.55)';
+    ctx.fillRect(bx, by, bw, 5);
+    ctx.fillStyle = m.team === 'player' ? c.success : c.enemy;
+    ctx.fillRect(bx, by, bw * Math.max(0, m.hp / m.maxHp), 5);
+    ctx.fillStyle = m.overheated ? c.enemy : c.warning;
+    ctx.fillRect(bx, by + 6, bw * Math.min(1, m.heat / 100), 2.5);
+
+    ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
+    ctx.fillStyle = c.fg;
+    ctx.textAlign = 'center';
+    ctx.fillText(isAirborne ? `${m.name} ▲` : m.name, m.x, by - 4);
+  }
+}

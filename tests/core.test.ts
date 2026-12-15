@@ -142,4 +142,21 @@ describe('Carnage Heart Core Engine (M1)', () => {
     assert.ok(sim.state.mechs[0].jumpTimer > 0);
     assert.ok(sim.state.mechs[0].en < 100);
   });
+
+  it('preserves chips safely when upgrading or downgrading CPU tiers', async () => {
+    const { convertProgramCpuTier } = await import('../src/ui/storage.ts');
+    const basic = buildPresetProgram('basic_tracker');
+    const upgraded = convertProgramCpuTier(basic, 'advanced');
+    assert.equal(upgraded.mainGrid.length, 10);
+    assert.equal(upgraded.mainGrid[0].length, 12);
+    assert.ok(upgraded.subA && upgraded.subA.length === 6);
+    assert.ok(upgraded.subB && upgraded.subB.length === 6);
+    assert.equal(upgraded.mainGrid[0][1]?.type, 'SCAN_WALL');
+
+    const downgraded = convertProgramCpuTier(upgraded, 'basic');
+    assert.equal(downgraded.mainGrid.length, 6);
+    assert.equal(downgraded.mainGrid[0].length, 8);
+    assert.equal(downgraded.subA, undefined);
+    assert.equal(downgraded.mainGrid[0][1]?.type, 'SCAN_WALL');
+  });
 });
