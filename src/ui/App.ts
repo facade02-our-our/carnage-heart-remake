@@ -1,15 +1,39 @@
+import {
+  applyBattleOutcome,
+  createNewCampaign,
+  type CampaignState
+} from '../core/campaign/campaignEngine.ts';
 import { buildPresetProgram, createEmptyProgram, type PresetId } from '../core/chips/presets.ts';
 import { CPU_SPECS, type ChipProgram, type CpuTier } from '../core/types.ts';
+import { soundSynth } from '../render/soundSynth.ts';
 import { ArenaPanelController } from './battle/arenaPanel.ts';
+import { LiveBattleModal } from './campaign/battleModal.ts';
+import { CampaignPanelController } from './campaign/campaignPanel.ts';
 import { ChipEditorController } from './editor/chipEditor.ts';
+import { GaragePanelController } from './garage/garagePanel.ts';
 import {
+  cloneProgram,
   deleteProgramFromLibrary,
+  loadCampaignState,
   loadSavedPrograms,
+  saveCampaignState,
   saveProgramToLibrary
 } from './storage.ts';
+import { TutorialPanelController } from './tutorial/tutorialPanel.ts';
+
+type MainTab = 'campaign' | 'garage' | 'lab' | 'tutorial';
 
 export function mountApp(root: HTMLElement): void {
-  const initialProg = buildPresetProgram('standard_kiter');
+  let campaign: CampaignState = loadCampaignState();
+  // Merge any user-saved standalone programs into campaign's program library
+  const userSaved = loadSavedPrograms();
+  for (const p of Object.values(userSaved)) {
+    if (!campaign.programs[p.id]) campaign.programs[p.id] = cloneProgram(p);
+  }
+  saveCampaignState(campaign);
+
+  let activeTab: MainTab = 'campaign';
+  const initialProg = campaign.programs.preset_standard_kiter || buildPresetProgram('standard_kiter');
 
   root.innerHTML = `
     <div class="ch-shell">
@@ -17,36 +41,68 @@ export function mountApp(root: HTMLElement): void {
         <div>
           <div class="ch-row" style="gap: 8px;">
             <h1 class="ch-h1">CARNAGE HEART 繁體中文復刻版</h1>
-            <span class="ch-badge ch-mono">M2 · 晶片實驗室 &amp; 3v3 靶場</span>
+            <span class="ch-badge ch-mono">v1.0 · 28晶片＋木星大戰略離線版</span>
           </div>
           <p class="ch-xs ch-muted" style="margin: 2px 0 0;">
-            28 顆晶片（主盤＋副程式 A/B＋旗標 F1~F4）· 離屏快取 2D 引擎 · 零外部依賴支援 Windows 單檔離線暢玩
+            木星 15 據點大戰略 · OKE 改裝工廠 · 28 顆晶片＋副程式 A/B · 離屏快取 2D 引擎（低配電腦 60 FPS）
           </p>
         </div>
 
         <div class="ch-row" style="gap: 6px;">
-          <select id="topPreset" class="ch-select" title="載入內建 AI 範本">
-            <option value="">-- 載入內建範本 --</option>
-            <option value="basic_tracker">入門 8×6：量產追蹤射擊</option>
-            <option value="standard_kiter">標準 10×8+副A：副程式避險風箏</option>
-            <option value="shotgun_rusher">標準 10×8+副A：越障跳躍散彈機</option>
-            <option value="heavy_artillery">標準 10×8+副A：電漿飛彈重砲陣</option>
-            <option value="advanced_squad_ace">高階 12×10+雙副：3v3 旗艦集火 AI</option>
-            <option value="__empty__">清空為空白標準盤</option>
-          </select>
-          <select id="topSaved" class="ch-select" title="已儲存的自訂藍圖"></select>
-          <button id="btnSaveBp" class="ch-btn">💾 存為藍圖</button>
-          <button id="btnDelBp" class="ch-btn ch-btn-danger" title="刪除選取的自訂藍圖">刪藍圖</button>
-          <button id="btnJson" class="ch-btn">匯出／匯入</button>
+          <nav id="mainNav" class="ch-tabs" aria-label="主功能分頁">
+            <button class="ch-btn ch-btn-active" data-tab="campaign">🗺️ 木星大戰略</button>
+            <button class="ch-btn" data-tab="garage">🔧 機體改裝廠</button>
+            <button class="ch-btn" data-tab="lab">🔬 晶片實驗室 &amp; 靶場</button>
+            <button class="ch-btn" data-tab="tutorial">🎓 繁中實戰學院</button>
+          </nav>
+          <button id="btnSound" class="ch-btn" title="切換 Web Audio 輕量合成音效">🔊 音效:開</button>
         </div>
       </header>
 
-      <main class="ch-main-grid">
-        <section id="arenaMount" class="ch-stack"></section>
-        <section id="editorMount" class="ch-stack"></section>
-      </main>
+      <!-- TAB 1: Grand Strategy Campaign -->
+      <section id="tab-campaign"></section>
+
+      <!-- TAB 2: OKE Garage -->
+      <section id="tab-garage" class="ch-hidden"></section>
+
+      <!-- TAB 3: Chip Lab & 3v3 Firing Range -->
+      <section id="tab-lab" class="ch-stack ch-hidden">
+        <div class="ch-card ch-row-between">
+          <div class="ch-row" style="gap: 6px;">
+            <strong class="ch-xs">晶片藍圖工具列：</strong>
+            <select id="topPreset" class="ch-select" title="載入內建 AI 範本">
+              <option value="">-- 載入內建範本 --</option>
+              <option value="basic_tracker">入門 8×6：量產追蹤射擊</option>
+              <option value="standard_kiter">標準 10×8+副A：副程式避險風箏</option>
+              <option value="shotgun_rusher">標準 10×8+副A：越障跳躍散彈機</option>
+              <option value="heavy_artillery">標準 10×8+副A：電漿飛彈重砲陣</option>
+              <option value="advanced_squad_ace">高階 12×10+雙副：3v3 旗艦集火 AI</option>
+              <option value="__empty__">清空為空白標準盤</option>
+            </select>
+            <select id="topSaved" class="ch-select" title="戰役與個人藍圖庫"></select>
+          </div>
+          <div class="ch-row" style="gap: 6px;">
+            <button id="btnSyncCampaign" class="ch-btn ch-btn-primary" title="儲存並即時套用至戰役中所有使用此 AI 的現役 OKE">💾 儲存並同步戰役</button>
+            <button id="btnSaveAs" class="ch-btn">另存新藍圖</button>
+            <button id="btnDelBp" class="ch-btn ch-btn-danger">刪藍圖</button>
+            <button id="btnJson" class="ch-btn">匯出／匯入 JSON</button>
+          </div>
+        </div>
+
+        <main class="ch-main-grid">
+          <section id="arenaMount" class="ch-stack"></section>
+          <section id="editorMount" class="ch-stack"></section>
+        </main>
+      </section>
+
+      <!-- TAB 4: 5-Lesson Interactive Tutorial -->
+      <section id="tab-tutorial" class="ch-hidden"></section>
     </div>
 
+    <!-- Live Campaign / Tutorial Battle Modal -->
+    <div id="liveBattleModal" class="ch-modal ch-hidden"></div>
+
+    <!-- JSON Export / Import Modal -->
     <div id="jsonModal" class="ch-modal ch-hidden">
       <div class="ch-modal-card ch-stack-sm">
         <div class="ch-row-between">
@@ -66,15 +122,42 @@ export function mountApp(root: HTMLElement): void {
     </div>
   `;
 
+  const battleModal = new LiveBattleModal(root.querySelector('#liveBattleModal')!);
+
   let arenaCtrl!: ArenaPanelController;
-  const editorCtrl = new ChipEditorController(
-    root.querySelector('#editorMount')!,
-    initialProg,
-    {
-      onProgramChange: () => arenaCtrl?.onProgramOrSelectionChanged(false),
-      onSelectionChange: () => arenaCtrl?.drawNow()
-    }
-  );
+  let campaignCtrl!: CampaignPanelController;
+  let garageCtrl!: GaragePanelController;
+  let tutorialCtrl!: TutorialPanelController;
+
+  const persistCampaign = () => {
+    saveCampaignState(campaign);
+  };
+
+  const switchTab = (tab: MainTab) => {
+    activeTab = tab;
+    (['campaign', 'garage', 'lab', 'tutorial'] as MainTab[]).forEach((t) => {
+      root.querySelector(`#tab-${t}`)!.classList.toggle('ch-hidden', t !== tab);
+    });
+    root.querySelectorAll<HTMLButtonElement>('#mainNav button').forEach((b) => {
+      b.classList.toggle('ch-btn-active', b.dataset.tab === tab);
+    });
+    if (tab === 'campaign') campaignCtrl.render();
+    else if (tab === 'garage') garageCtrl.render();
+    else if (tab === 'tutorial') tutorialCtrl.render();
+    else if (tab === 'lab') arenaCtrl.drawNow();
+  };
+
+  const editorCtrl = new ChipEditorController(root.querySelector('#editorMount')!, initialProg, {
+    onProgramChange: (prog) => {
+      // Auto-sync live edits back to campaign if this program ID exists in campaign
+      if (campaign.programs[prog.id]) {
+        campaign.programs[prog.id] = cloneProgram(prog);
+        persistCampaign();
+      }
+      arenaCtrl?.onProgramOrSelectionChanged(false);
+    },
+    onSelectionChange: () => arenaCtrl?.drawNow()
+  });
 
   arenaCtrl = new ArenaPanelController(root.querySelector('#arenaMount')!, {
     getPlayerProgram: () => editorCtrl.getProgram(),
@@ -82,21 +165,98 @@ export function mountApp(root: HTMLElement): void {
     onTraceUpdated: (trace) => editorCtrl.updateLiveTrace(trace)
   });
 
-  // Saved blueprints dropdown
+  // Program dropdown (lists all campaign + saved programs)
   const savedSelect = root.querySelector<HTMLSelectElement>('#topSaved')!;
-  const refreshSavedSelect = (selectedId = '') => {
-    const all = loadSavedPrograms();
-    const list = Object.values(all).sort((a, b) => b.updatedAt - a.updatedAt);
-    savedSelect.innerHTML = `<option value="">-- 我的藍圖 (${list.length}) --</option>`;
+  const refreshProgramDropdown = (selectedId = '') => {
+    const list = Object.values(campaign.programs).sort((a, b) => b.updatedAt - a.updatedAt);
+    savedSelect.innerHTML = `<option value="">-- 選擇已存 AI 程式 (${list.length}) --</option>`;
     for (const p of list) {
       const opt = document.createElement('option');
       opt.value = p.id;
-      opt.textContent = `${p.name} (${CPU_SPECS[p.cpuTier].width}×${CPU_SPECS[p.cpuTier].height})`;
+      opt.textContent = `${p.name} [${CPU_SPECS[p.cpuTier].width}×${CPU_SPECS[p.cpuTier].height}]`;
       if (p.id === selectedId) opt.selected = true;
       savedSelect.appendChild(opt);
     }
   };
-  refreshSavedSelect();
+  refreshProgramDropdown(initialProg.id);
+
+  campaignCtrl = new CampaignPanelController(root.querySelector('#tab-campaign')!, {
+    getCampaign: () => campaign,
+    onCampaignMutated: () => {
+      persistCampaign();
+      garageCtrl?.render();
+    },
+    onResetCampaign: () => {
+      const prevUserProgs = loadSavedPrograms();
+      campaign = createNewCampaign();
+      for (const p of Object.values(prevUserProgs)) {
+        campaign.programs[p.id] = cloneProgram(p);
+      }
+      persistCampaign();
+      refreshProgramDropdown();
+      campaignCtrl.render();
+      garageCtrl.render();
+    },
+    onLaunchLiveBattle: (title, subtitle, encounter) => {
+      battleModal.open(title, subtitle, encounter, (res) => {
+        applyBattleOutcome(campaign, encounter, res);
+        persistCampaign();
+        campaignCtrl.render();
+        garageCtrl.render();
+      });
+    },
+    onOpenGarage: () => switchTab('garage')
+  });
+
+  garageCtrl = new GaragePanelController(root.querySelector('#tab-garage')!, {
+    getCampaign: () => campaign,
+    onCampaignMutated: () => {
+      persistCampaign();
+      campaignCtrl.render();
+    },
+    onEditProgramInLab: (programId) => {
+      const prog = campaign.programs[programId];
+      if (prog) {
+        editorCtrl.setProgram(prog, false);
+        refreshProgramDropdown(prog.id);
+        arenaCtrl.resetSimulation();
+      }
+      switchTab('lab');
+    }
+  });
+
+  tutorialCtrl = new TutorialPanelController(root.querySelector('#tab-tutorial')!, {
+    getCurrentLabProgram: () => editorCtrl.getProgram(),
+    onLoadProgramToLab: (program) => {
+      editorCtrl.setProgram(program, true);
+      arenaCtrl.resetSimulation();
+      switchTab('lab');
+    },
+    onRunLessonBattle: (encounter, lessonId) => {
+      battleModal.open('🎓 實戰學院驗收戰', '使用你在「晶片實驗室」目前編輯的 AI 挑戰本課考官', encounter, (res) => {
+        if (res.winner === 'player') {
+          tutorialCtrl.markCompleted(lessonId);
+        }
+      });
+    }
+  });
+
+  // Main navigation tabs
+  root.querySelectorAll<HTMLButtonElement>('#mainNav button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      soundSynth.playUiClick();
+      switchTab((btn.dataset.tab || 'campaign') as MainTab);
+    });
+  });
+
+  // Sound toggle
+  const soundBtn = root.querySelector<HTMLButtonElement>('#btnSound')!;
+  soundBtn.addEventListener('click', () => {
+    const next = !soundSynth.isEnabled();
+    soundSynth.setEnabled(next);
+    soundBtn.textContent = next ? '🔊 音效:開' : '🔇 音效:關';
+    if (next) soundSynth.playUiClick();
+  });
 
   // Preset loader
   const presetSelect = root.querySelector<HTMLSelectElement>('#topPreset')!;
@@ -105,49 +265,69 @@ export function mountApp(root: HTMLElement): void {
     if (!v) return;
     const prog =
       v === '__empty__'
-        ? createEmptyProgram(`custom_${Date.now()}`, '自訂晶片程式', 'standard')
+        ? createEmptyProgram(`user_${Date.now()}`, '自訂晶片程式', 'standard')
         : buildPresetProgram(v as PresetId);
     editorCtrl.setProgram(prog, true);
     arenaCtrl.resetSimulation();
     presetSelect.value = '';
   });
 
-  // Load saved blueprint
+  // Saved program selector
   savedSelect.addEventListener('change', () => {
     const id = savedSelect.value;
-    if (!id) return;
-    const all = loadSavedPrograms();
-    if (all[id]) {
-      editorCtrl.setProgram(all[id], true);
-      arenaCtrl.resetSimulation();
-    }
+    if (!id || !campaign.programs[id]) return;
+    editorCtrl.setProgram(campaign.programs[id], true);
+    arenaCtrl.resetSimulation();
   });
 
-  // Save blueprint
-  root.querySelector('#btnSaveBp')!.addEventListener('click', () => {
+  // Sync save back to campaign + localStorage
+  root.querySelector('#btnSyncCampaign')!.addEventListener('click', () => {
+    const cur = cloneProgram(editorCtrl.getProgram());
+    cur.updatedAt = Date.now();
+    campaign.programs[cur.id] = cur;
+    saveProgramToLibrary(cur);
+    persistCampaign();
+    refreshProgramDropdown(cur.id);
+    garageCtrl.render();
+    soundSynth.playUiClick();
+  });
+
+  // Save As new named blueprint
+  root.querySelector('#btnSaveAs')!.addEventListener('click', () => {
     const cur = editorCtrl.getProgram();
-    const name = window.prompt('請輸入藍圖名稱：', cur.name || '我的自訂 OKE AI');
+    const name = window.prompt('請輸入新 AI 藍圖名稱（將自動同步至機體改裝廠）：', `${cur.name} 改`);
     if (!name || !name.trim()) return;
-    const toSave: ChipProgram = {
-      ...cur,
-      id: cur.id.startsWith('user_') ? cur.id : `user_${Date.now()}`,
+    const next: ChipProgram = {
+      ...cloneProgram(cur),
+      id: `user_${Date.now()}`,
       name: name.trim(),
       updatedAt: Date.now()
     };
-    saveProgramToLibrary(toSave);
-    editorCtrl.setProgram(toSave, false);
-    refreshSavedSelect(toSave.id);
+    campaign.programs[next.id] = next;
+    saveProgramToLibrary(next);
+    persistCampaign();
+    editorCtrl.setProgram(next, false);
+    refreshProgramDropdown(next.id);
+    garageCtrl.render();
+    soundSynth.playUiClick();
   });
 
-  // Delete saved blueprint
+  // Delete blueprint (only user_ custom ones to keep built-in campaign programs safe)
   root.querySelector('#btnDelBp')!.addEventListener('click', () => {
     const id = savedSelect.value;
     if (!id) return;
+    if (!id.startsWith('user_') && !id.startsWith('imported_')) {
+      window.alert('內建範本不可刪除，僅可刪除自己另存或匯入的藍圖。');
+      return;
+    }
+    delete campaign.programs[id];
     deleteProgramFromLibrary(id);
-    refreshSavedSelect();
+    persistCampaign();
+    refreshProgramDropdown();
+    garageCtrl.render();
   });
 
-  // JSON Export/Import modal
+  // JSON Export / Import modal
   const jsonModal = root.querySelector('#jsonModal')!;
   const jsonArea = root.querySelector<HTMLTextAreaElement>('#jsonArea')!;
   const jsonMsg = root.querySelector('#jsonMsg')!;
@@ -170,13 +350,12 @@ export function mountApp(root: HTMLElement): void {
   root.querySelector('#btnApplyJson')!.addEventListener('click', () => {
     try {
       const parsed = JSON.parse(jsonArea.value) as Partial<ChipProgram>;
-      const tier: CpuTier =
-        parsed.cpuTier && CPU_SPECS[parsed.cpuTier] ? parsed.cpuTier : 'standard';
+      const tier: CpuTier = parsed.cpuTier && CPU_SPECS[parsed.cpuTier] ? parsed.cpuTier : 'standard';
       if (!Array.isArray(parsed.mainGrid) || parsed.mainGrid.length === 0) {
         throw new Error('JSON 缺少有效的 mainGrid 晶片盤資料');
       }
       const next: ChipProgram = {
-        id: parsed.id || `imported_${Date.now()}`,
+        id: `imported_${Date.now()}`,
         name: parsed.name || '匯入的晶片程式',
         cpuTier: tier,
         mainGrid: parsed.mainGrid,
@@ -184,7 +363,11 @@ export function mountApp(root: HTMLElement): void {
         subB: parsed.subB,
         updatedAt: Date.now()
       };
+      campaign.programs[next.id] = cloneProgram(next);
+      saveProgramToLibrary(next);
+      persistCampaign();
       editorCtrl.setProgram(next, true);
+      refreshProgramDropdown(next.id);
       arenaCtrl.resetSimulation();
       jsonModal.classList.add('ch-hidden');
     } catch (err) {
@@ -192,8 +375,9 @@ export function mountApp(root: HTMLElement): void {
     }
   });
 
-  // Global keyboard shortcuts & theme/resize sync
+  // Global keyboard shortcuts (active only on Lab tab)
   window.addEventListener('keydown', (e) => {
+    if (activeTab !== 'lab') return;
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
@@ -212,5 +396,7 @@ export function mountApp(root: HTMLElement): void {
   });
 
   window.addEventListener('themechange', () => arenaCtrl.invalidateThemeAndRedraw());
-  window.addEventListener('resize', () => arenaCtrl.drawNow());
+  window.addEventListener('resize', () => {
+    if (activeTab === 'lab') arenaCtrl.drawNow();
+  });
 }

@@ -1,7 +1,9 @@
-import { CPU_SPECS, type ChipGrid, type ChipProgram, type CpuTier } from '../core/types.ts';
+import { createNewCampaign, type CampaignState } from '../core/campaign/campaignEngine.ts';
 import { createEmptyGrid } from '../core/chips/presets.ts';
+import { CPU_SPECS, type ChipGrid, type ChipProgram, type CpuTier } from '../core/types.ts';
 
 const PROGRAMS_KEY = 'ch_remake_programs_v1';
+const CAMPAIGN_KEY = 'ch_remake_campaign_v1';
 
 export function cloneProgram(p: ChipProgram): ChipProgram {
   return JSON.parse(JSON.stringify(p)) as ChipProgram;
@@ -64,4 +66,27 @@ export function deleteProgramFromLibrary(id: string): Record<string, ChipProgram
     // Graceful fallback
   }
   return all;
+}
+
+export function loadCampaignState(): CampaignState {
+  try {
+    const raw = window.localStorage.getItem(CAMPAIGN_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as CampaignState;
+      if (parsed && parsed.version === 1 && parsed.nodes && parsed.models && parsed.programs) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Fallback to fresh campaign
+  }
+  return createNewCampaign();
+}
+
+export function saveCampaignState(state: CampaignState): void {
+  try {
+    window.localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(state));
+  } catch {
+    // Graceful fallback
+  }
 }

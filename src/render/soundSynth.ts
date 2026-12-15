@@ -1,0 +1,146 @@
+/**
+ * Zero-asset Web Audio API procedural tactical SFX synthesizer.
+ * Designed for low-spec Windows PCs: uses tiny throttled short oscillators
+ * and zero audio file downloads; safely no-ops if muted or AudioContext blocked.
+ */
+class TacticalSoundSynth {
+  private ctx: AudioContext | null = null;
+  private enabled = true;
+  private lastPlayed: Record<string, number> = {};
+
+  public isEnabled(): boolean {
+    return this.enabled;
+  }
+
+  public setEnabled(v: boolean): void {
+    this.enabled = v;
+  }
+
+  private getCtx(): AudioContext | null {
+    if (!this.enabled) return null;
+    if (typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const Ctor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctor) return null;
+      this.ctx = new Ctor();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  private canPlay(key: string, minGapMs: number): boolean {
+    const now = performance.now();
+    if (now - (this.lastPlayed[key] || 0) < minGapMs) return false;
+    this.lastPlayed[key] = now;
+    return true;
+  }
+
+  public playShot(kind: 'mg' | 'shotgun' | 'plasma' | 'missile'): void {
+    const gap = kind === 'mg' ? 75 : 130;
+    if (!this.canPlay(`shot_${kind}`, gap)) return;
+    const ctx = this.getCtx();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    if (kind === 'mg') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(160, now + 0.05);
+      gain.gain.setValueAtTime(0.035, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      osc.start(now);
+      osc.stop(now + 0.06);
+    } else if (kind === 'shotgun') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(210, now);
+      osc.frequency.exponentialRampToValueAtTime(55, now + 0.11);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.start(now);
+      osc.stop(now + 0.125);
+    } else if (kind === 'plasma') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(85, now + 0.18);
+      gain.gain.setValueAtTime(0.075, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    } else {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(640, now + 0.14);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.start(now);
+      osc.stop(now + 0.165);
+    }
+  }
+
+  public playExplosion(): void {
+    if (!this.canPlay('explosion', 160)) return;
+    const ctx = this.getCtx();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(120, now);
+    osc.frequency.exponentialRampToValueAtTime(32, now + 0.3);
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.34);
+  }
+
+  public playUiClick(): void {
+    if (!this.canPlay('ui', 40)) return;
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(680, now);
+    osc.frequency.exponentialRampToValueAtTime(480, now + 0.03);
+    gain.gain.setValueAtTime(0.025, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.04);
+  }
+
+  public playVictory(won: boolean): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const notes = won ? [440, 554, 659, 880] : [330, 294, 247, 196];
+    const now = ctx.currentTime;
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.11);
+      gain.gain.setValueAtTime(0.06, now + i * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.11);
+      osc.stop(now + i * 0.11 + 0.2);
+    });
+  }
+}
+
+export const soundSynth = new TacticalSoundSynth();

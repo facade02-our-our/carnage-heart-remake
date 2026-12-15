@@ -611,3 +611,120 @@ body {
   border: 1px solid var(--border, #293548);
   resize: vertical;
 }
+
+/* =========================================================================
+   M3 & M4 Extensions: Campaign Star Map, Garage Workshop, Tutorial & Wide Modal
+   ========================================================================= */
+.ch-stack-xs {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ch-input {
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #2f3e54);
+  background: var(--content, #0f1620);
+  color: var(--foreground, #e6edf6);
+  font-size: 13px;
+  outline: none;
+}
+
+.ch-input:focus {
+  border-color: var(--primary, #38bdf8);
+}
+
+.ch-garage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .ch-garage-grid {
+    grid-template-columns: minmax(270px, 0.42fr) minmax(0, 1fr);
+  }
+}
+
+.ch-campaign-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+@media (min-width: 1120px) {
+  .ch-campaign-grid {
+    grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.72fr);
+  }
+}
+
+.ch-list-item {
+  width: 100%;
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border, #293548);
+  background: var(--content, #0f1620);
+  color: var(--foreground, #e6edf6);
+  cursor: pointer;
+}
+
+.ch-list-item:hover {
+  border-color: var(--primary, #38bdf8);
+}
+
+.ch-list-item.is-selected {
+  border-color: var(--primary, #38bdf8);
+  background: color-mix(in srgb, var(--primary, #38bdf8) 14%, var(--content, #0f1620));
+}
+
+.ch-map-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border, #263244);
+  background: var(--background, #0b1017);
+  padding: 6px;
+}
+
+.ch-star-svg {
+  display: block;
+  width: 100%;
+  min-width: 680px;
+  height: auto;
+}
+
+.ch-map-node:hover circle {
+  filter: brightness(1.15);
+}
+
+.ch-log-list {
+  max-height: 160px;
+  overflow-y: auto;
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--content, #0f1620);
+  border: 1px solid var(--border, #263244);
+}
+
+.ch-log-line {
+  padding-bottom: 3px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--border, #263244) 60%, transparent);
+}
+
+.ch-log-line:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.ch-modal-wide {
+  max-width: 860px;
+}
