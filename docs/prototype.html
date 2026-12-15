@@ -1,0 +1,2892 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Carnage Heart 繁體中文戰術原型</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background: var(--background);
+      color: var(--foreground);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    /* Chip grid cell styling using semantic theme variables */
+    .chip-grid {
+      display: grid;
+      grid-template-columns: repeat(10, minmax(56px, 1fr));
+      gap: 4px;
+    }
+    .chip-cell {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      min-height: 54px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--content);
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.1s ease, border-color 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2px;
+      overflow: visible;
+    }
+    .chip-cell:hover {
+      border-color: var(--primary);
+      z-index: 5;
+    }
+    .chip-cell.selected {
+      border: 2px solid var(--primary);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 28%, transparent);
+      z-index: 8;
+    }
+    .chip-cell.cat-control {
+      background: color-mix(in srgb, var(--chart-5) 14%, var(--card));
+      border-color: color-mix(in srgb, var(--chart-5) 45%, var(--border));
+    }
+    .chip-cell.cat-sensor {
+      background: color-mix(in srgb, var(--chart-1) 14%, var(--card));
+      border-color: color-mix(in srgb, var(--chart-1) 48%, var(--border));
+    }
+    .chip-cell.cat-move {
+      background: color-mix(in srgb, var(--success) 13%, var(--card));
+      border-color: color-mix(in srgb, var(--success) 48%, var(--border));
+    }
+    .chip-cell.cat-weapon {
+      background: color-mix(in srgb, var(--error) 13%, var(--card));
+      border-color: color-mix(in srgb, var(--error) 48%, var(--border));
+    }
+    .chip-cell.exec-active {
+      box-shadow: 0 0 0 2px var(--warning), inset 0 0 12px color-mix(in srgb, var(--warning) 28%, transparent);
+      border-color: var(--warning) !important;
+      z-index: 12;
+    }
+
+    /* Directional arrows on cell borders */
+    .dir-arrow {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+      pointer-events: none;
+      border-radius: 999px;
+      z-index: 10;
+    }
+    .dir-arrow.dir-U { top: -7px; left: 50%; transform: translateX(-50%); }
+    .dir-arrow.dir-D { bottom: -7px; left: 50%; transform: translateX(-50%); }
+    .dir-arrow.dir-L { left: -7px; top: 50%; transform: translateY(-50%); }
+    .dir-arrow.dir-R { right: -7px; top: 50%; transform: translateY(-50%); }
+
+    .dir-arrow.kind-out {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .dir-arrow.kind-true {
+      background: var(--success);
+      color: var(--primary-foreground);
+    }
+    .dir-arrow.kind-false {
+      background: var(--error);
+      color: var(--primary-foreground);
+    }
+
+    .exec-badge {
+      position: absolute;
+      top: -6px;
+      left: -5px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--warning);
+      color: var(--background);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 10%, var(--card));
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--primary) 88%, var(--foreground));
+      border-color: var(--primary);
+    }
+    .btn-active {
+      background: color-mix(in srgb, var(--primary) 18%, var(--card));
+      border-color: var(--primary);
+      color: var(--foreground);
+    }
+    .btn-danger {
+      border-color: color-mix(in srgb, var(--error) 55%, var(--border));
+      color: var(--error);
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--error) 14%, var(--card));
+      border-color: var(--error);
+    }
+
+    .select-input {
+      background: var(--content);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+      outline: none;
+    }
+    .select-input:focus {
+      border-color: var(--primary);
+    }
+
+    .palette-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--content);
+      cursor: pointer;
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+    .palette-chip:hover {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 8%, var(--content));
+    }
+
+    .meter-track {
+      height: 8px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--border) 70%, transparent);
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.08s linear;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-3 sm:p-4">
+  <div class="max-w-[1480px] mx-auto space-y-3">
+    <!-- Top Header & Mission Controls -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-base sm:text-lg font-bold tracking-wide m-0">CARNAGE HEART 繁中戰術原型</h1>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)] font-mono">Phase 1 · 2D OKE 晶片模擬</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5 mb-0">
+          設計你的 OKE 晶片流程圖，在 2D 戰場中即時追蹤每一步邏輯判斷、雷達視野與彈道反應
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+          <span>挑戰關卡</span>
+          <select id="missionSelect" class="select-input font-medium"></select>
+        </label>
+        <label class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+          <span>我方機體</span>
+          <select id="chassisSelect" class="select-input font-medium"></select>
+        </label>
+        <label class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+          <span>載入範本</span>
+          <select id="presetSelect" class="select-input font-medium">
+            <option value="">-- 選擇 AI 範本 --</option>
+            <option value="beginner">新手入門：自動追蹤射擊</option>
+            <option value="kiter">標準戰術：中距風箏＋避牆</option>
+            <option value="ace">王牌進階：反飛彈閃避突擊</option>
+            <option value="empty">清空晶片盤（從零設計）</option>
+          </select>
+        </label>
+        <button id="btnJsonModal" class="btn" title="匯出或匯入 JSON 晶片藍圖">匯出／匯入</button>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Layout -->
+    <main class="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
+      <!-- LEFT: 2D Tactical Arena + Telemetry + Trace -->
+      <section class="xl:col-span-6 space-y-3 min-w-0">
+        <!-- Mission Briefing Strip -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <span id="missionTitle" class="text-xs font-bold"></span>
+              <span id="missionBadge" class="text-xs px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)] font-mono"></span>
+            </div>
+            <p id="missionDesc" class="text-xs text-[var(--muted-foreground)] mt-0.5 mb-0"></p>
+          </div>
+          <div id="chassisSummary" class="text-xs text-[var(--muted-foreground)] font-mono text-right"></div>
+        </div>
+
+        <!-- Arena Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <!-- Playback Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btnPlayPause" class="btn btn-primary">▶ 開始對戰</button>
+              <button id="btnStep" class="btn" title="暫停狀態下推進 1 個 AI 運算週期（0.1秒）">⏭ 單步運算</button>
+              <button id="btnReset" class="btn">↺ 重置</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div class="flex items-center gap-1 bg-[var(--content)] border border-[var(--border)] rounded-md p-0.5">
+                <button class="btn !border-0 !py-1 !px-2 speed-btn" data-speed="0.25">0.25x</button>
+                <button class="btn !border-0 !py-1 !px-2 speed-btn" data-speed="0.5">0.5x</button>
+                <button class="btn !border-0 !py-1 !px-2 speed-btn btn-active" data-speed="1">1x</button>
+                <button class="btn !border-0 !py-1 !px-2 speed-btn" data-speed="2">2x</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tactical Overlay Toggles -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)] pb-1 border-b border-[var(--card-border)]">
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input id="optRadar" type="checkbox" checked class="accent-[var(--primary)]" />
+                <span>顯示雷達扇形</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input id="optVectors" type="checkbox" checked class="accent-[var(--primary)]" />
+                <span>瞄準線與距離</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input id="optThreat" type="checkbox" checked class="accent-[var(--primary)]" />
+                <span>彈道預警圈</span>
+              </label>
+            </div>
+            <div class="font-mono tabular-nums">
+              <span id="clockReadout">時間 00.0s · Tick #0</span>
+            </div>
+          </div>
+
+          <!-- Canvas Container -->
+          <div class="relative w-full rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--content)]">
+            <canvas id="arenaCanvas" class="block w-full h-auto"></canvas>
+            <!-- Match Result Overlay -->
+            <div id="resultOverlay" class="hidden absolute inset-0 flex items-center justify-center p-4" style="background: color-mix(in srgb, var(--background) 78%, transparent); backdrop-filter: blur(3px);">
+              <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 max-w-sm w-full text-center space-y-3 shadow-lg">
+                <div id="resultTitle" class="text-lg font-bold"></div>
+                <p id="resultSubtitle" class="text-xs text-[var(--muted-foreground)] m-0"></p>
+                <div id="resultStats" class="grid grid-cols-2 gap-2 text-xs font-mono bg-[var(--content)] border border-[var(--border)] rounded-lg p-2.5 text-left"></div>
+                <div class="flex items-center justify-center gap-2 pt-1">
+                  <button id="btnRematch" class="btn btn-primary">再戰一次</button>
+                  <button id="btnNextMission" class="btn">下一關卡 →</button>
+                  <button id="btnCloseOverlay" class="btn">檢視戰場</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Telemetry Cards (Player vs Enemy) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold flex items-center gap-1.5">
+                <span class="inline-block w-2.5 h-2.5 rounded-full" style="background: var(--chart-1);"></span>
+                <span id="p1Label">我方 OKE</span>
+              </span>
+              <span id="p1StatusTag" class="text-xs font-mono text-[var(--muted-foreground)]">待機</span>
+            </div>
+            <div class="space-y-1.5 text-xs">
+              <div>
+                <div class="flex justify-between font-mono mb-0.5"><span class="text-[var(--muted-foreground)]">裝甲 HP</span><span id="p1HpText">100%</span></div>
+                <div class="meter-track"><div id="p1HpBar" class="meter-fill" style="width:100%; background: var(--success);"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between font-mono mb-0.5"><span class="text-[var(--muted-foreground)]">熱量 Heat</span><span id="p1HeatText">0%</span></div>
+                <div class="meter-track"><div id="p1HeatBar" class="meter-fill" style="width:0%; background: var(--warning);"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between font-mono mb-0.5"><span class="text-[var(--muted-foreground)]">推進 EN</span><span id="p1EnText">100%</span></div>
+                <div class="meter-track"><div id="p1EnBar" class="meter-fill" style="width:100%; background: var(--chart-1);"></div></div>
+              </div>
+              <div class="flex justify-between pt-1 border-t border-[var(--card-border)] font-mono text-[var(--muted-foreground)]">
+                <span id="p1MissileText">飛彈: 12</span>
+                <span id="p1DistText">敵距: --m</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold flex items-center gap-1.5">
+                <span class="inline-block w-2.5 h-2.5 rounded-full" style="background: var(--error);"></span>
+                <span id="e1Label">敵方 OKE</span>
+              </span>
+              <span id="e1StatusTag" class="text-xs font-mono text-[var(--muted-foreground)]">目標</span>
+            </div>
+            <div class="space-y-1.5 text-xs">
+              <div>
+                <div class="flex justify-between font-mono mb-0.5"><span class="text-[var(--muted-foreground)]">裝甲 HP</span><span id="e1HpText">100%</span></div>
+                <div class="meter-track"><div id="e1HpBar" class="meter-fill" style="width:100%; background: var(--error);"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between font-mono mb-0.5"><span class="text-[var(--muted-foreground)]">熱量 Heat</span><span id="e1HeatText">0%</span></div>
+                <div class="meter-track"><div id="e1HeatBar" class="meter-fill" style="width:0%; background: var(--warning);"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between font-mono mb-0.5"><span class="text-[var(--muted-foreground)]">推進 EN</span><span id="e1EnText">100%</span></div>
+                <div class="meter-track"><div id="e1EnBar" class="meter-fill" style="width:100%; background: var(--chart-3);"></div></div>
+              </div>
+              <div class="flex justify-between pt-1 border-t border-[var(--card-border)] font-mono text-[var(--muted-foreground)]">
+                <span id="e1MissileText">飛彈: --</span>
+                <span id="e1SquadText">存活: 1/1</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Execution Trace Debugger -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold">即時晶片執行軌跡（除錯檢視）</span>
+            <span id="traceActionSummary" class="text-xs font-mono text-[var(--muted-foreground)]">尚未開始</span>
+          </div>
+          <div id="traceOutput" class="text-xs font-mono bg-[var(--content)] border border-[var(--border)] rounded-lg p-2.5 min-h-[56px] leading-relaxed text-[var(--foreground)] break-words">
+            按下「▶ 開始對戰」或「⏭ 單步運算」，這裡會即時翻譯我方 OKE 本週期走過的每一顆晶片與判斷結果。
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: 10x8 Chip Grid Editor + Inspector + Palette -->
+      <section class="xl:col-span-6 space-y-3 min-w-0">
+        <!-- Chip Board Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold m-0">OKE 晶片流程圖編輯器（10×8）</h2>
+              <p class="text-xs text-[var(--muted-foreground)] m-0">
+                點擊任一格選取，再點下方晶片庫放入；右鍵刪除晶片；綠箭頭＝條件成立（是）、紅箭頭＝不成立（否）
+              </p>
+            </div>
+            <div class="flex items-center gap-2 text-xs font-mono text-[var(--muted-foreground)]">
+              <span id="chipCountBadge">已用晶片: 0 / 80</span>
+            </div>
+          </div>
+
+          <!-- Scrollable Grid Wrapper for narrow screens -->
+          <div class="w-full overflow-x-auto pb-1">
+            <div id="chipGrid" class="chip-grid min-w-[590px]"></div>
+          </div>
+
+          <!-- Legend -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--card-border)] text-xs text-[var(--muted-foreground)]">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm" style="background: var(--chart-1);"></span>偵測判斷</span>
+              <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm" style="background: var(--success);"></span>移動控制</span>
+              <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm" style="background: var(--error);"></span>武裝攻擊</span>
+              <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm" style="background: var(--chart-5);"></span>流程控制</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background: var(--success);"></span>是 (True)</span>
+              <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background: var(--error);"></span>否 (False)</span>
+              <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background: var(--warning);"></span>執行中</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Selected Cell Inspector & Chinese Documentation -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+            <div class="flex items-center gap-2">
+              <span id="inspectorCoord" class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--content)] border border-[var(--border)]">(0, 0)</span>
+              <span id="inspectorTitle" class="text-sm font-bold">起點 (START)</span>
+              <span id="inspectorCategory" class="text-xs text-[var(--muted-foreground)]"></span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btnDeleteCell" class="btn btn-danger" disabled>刪除晶片</button>
+            </div>
+          </div>
+
+          <div id="inspectorBody" class="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
+            <!-- Filled dynamically -->
+          </div>
+        </div>
+
+        <!-- Chip Palette -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold">晶片元件庫（點選放入目前格子，或直接拖曳到棋盤）</span>
+            <div id="paletteTabs" class="flex flex-wrap items-center gap-1">
+              <button class="btn btn-active !py-1 !px-2.5 palette-tab" data-cat="all">全部</button>
+              <button class="btn !py-1 !px-2.5 palette-tab" data-cat="sensor">偵測判斷</button>
+              <button class="btn !py-1 !px-2.5 palette-tab" data-cat="move">移動指令</button>
+              <button class="btn !py-1 !px-2.5 palette-tab" data-cat="weapon">武裝攻擊</button>
+              <button class="btn !py-1 !px-2.5 palette-tab" data-cat="control">流程控制</button>
+            </div>
+          </div>
+          <div id="chipPalette" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Export / Import JSON Modal -->
+  <div id="jsonModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: color-mix(in srgb, var(--background) 78%, transparent); backdrop-filter: blur(3px);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 max-w-lg w-full space-y-3 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold m-0">匯出／匯入 OKE 晶片藍圖（JSON）</h3>
+        <button id="btnCloseJson" class="btn !py-1 !px-2">✕</button>
+      </div>
+      <p class="text-xs text-[var(--muted-foreground)] m-0">
+        你可以複製下方 JSON 備份自己的 AI 設計，或貼上別人的藍圖點「套用匯入」。
+      </p>
+      <textarea id="jsonTextarea" rows="9" class="w-full font-mono text-xs p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"></textarea>
+      <div class="flex items-center justify-between gap-2">
+        <span id="jsonStatus" class="text-xs text-[var(--muted-foreground)]"></span>
+        <div class="flex items-center gap-2">
+          <button id="btnCopyJson" class="btn">複製 JSON</button>
+          <button id="btnImportJson" class="btn btn-primary">套用匯入</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS & CHIP CATALOG (Full Traditional Chinese Documentation)
+    // =========================================================================
+    const GRID_W = 10;
+    const GRID_H = 8;
+    const ARENA_W = 760;
+    const ARENA_H = 460;
+    const TICK_DT = 0.1; // 10 Hz AI evaluation (classic CH responsive rhythm)
+    const DIRS = {
+      U: { dx: 0, dy: -1, arrow: '▲', label: '上' },
+      R: { dx: 1, dy: 0, arrow: '▶', label: '右' },
+      D: { dx: 0, dy: 1, arrow: '▼', label: '下' },
+      L: { dx: -1, dy: 0, arrow: '◀', label: '左' },
+      NONE: { dx: 0, dy: 0, arrow: '·', label: '終止' }
+    };
+
+    const CHIP_DEFS = {
+      START: {
+        name: '起點', en: 'START', short: '起點', cat: 'control', catLabel: '流程控制',
+        branch: false, fixed: true,
+        desc: '每個 AI 運算週期（每秒 10 次）都會從這裡出發，沿著箭頭依序判斷條件並決定本週期的移動與開火動作。',
+        tip: '把最緊急的判斷（如「來襲彈道閃避」或「前方障礙避牆」）放在靠近起點的位置，確保優先處理！',
+        defaultParams: () => ({}),
+        paramLabel: () => '週期起點'
+      },
+      WIRE: {
+        name: '導線轉角', en: 'WIRE', short: '導線', cat: 'control', catLabel: '流程控制',
+        branch: false,
+        desc: '不執行任何機體動作，純粹用來轉彎、延長路徑或將多條分支匯流到同一個開火區塊。',
+        tip: '善用導線可以把「移動邏輯」和「攻擊邏輯」整理成整齊的區塊，避免路線打結。',
+        defaultParams: () => ({}),
+        paramLabel: () => '訊號傳導'
+      },
+      COUNTER: {
+        name: '計數器', en: 'COUNTER', short: '計數器', cat: 'control', catLabel: '流程控制',
+        branch: true,
+        desc: '每經過此晶片一次就計數 +1；達到設定次數時歸零並走「是（綠）」，其餘時間走「否（紅）」。',
+        tip: '經典《Carnage Heart》節奏神器！例如每 4 次開火發射一次追蹤飛彈，或每隔幾拍切換左右橫移方向。',
+        defaultParams: () => ({ target: 4 }),
+        paramLabel: (p) => `每${p.target}次`
+      },
+      RANDOM: {
+        name: '隨機分支', en: 'RANDOM', short: '隨機', cat: 'control', catLabel: '流程控制',
+        branch: true,
+        desc: '依照設定機率隨機決定走向：抽中走「是（綠）」，沒中走「否（紅）」。',
+        tip: '用來製作不規則蛇行走位，或隨機交替使用機槍與電漿砲，讓對手難以預判！',
+        defaultParams: () => ({ chance: 50 }),
+        paramLabel: (p) => `${p.chance}%`
+      },
+      SCAN_ANGLE: {
+        name: '敵人方位', en: 'ENEMY DIR', short: '敵方位', cat: 'sensor', catLabel: '偵測判斷',
+        branch: true,
+        desc: '判斷最近敵機位於我方機體的哪個相對方位（正前方 ±22°、左側、右側或後方）。',
+        tip: '開火前建議先用「正前方」確認砲口已對準敵人，才不會浪費彈藥與白白累積熱量！',
+        defaultParams: () => ({ zone: 'front' }),
+        paramLabel: (p) => ({ front: '正前方', left: '在左側', right: '在右側', rear: '在後方' }[p.zone])
+      },
+      SCAN_DIST: {
+        name: '敵人距離', en: 'ENEMY DIST', short: '敵距離', cat: 'sensor', catLabel: '偵測判斷',
+        branch: true,
+        desc: '量測與最近敵機的直線距離（公尺），比較小於或大於指定數值。',
+        tip: '放風箏核心！例如「< 140m → 後退」、「> 250m → 前進」，中間區間則「側向橫移」。',
+        defaultParams: () => ({ op: 'lt', dist: 180 }),
+        paramLabel: (p) => `${p.op === 'lt' ? '<' : '>'}${p.dist}m`
+      },
+      SCAN_CONE: {
+        name: '扇形雷達', en: 'RADAR CONE', short: '扇形掃', cat: 'sensor', catLabel: '偵測判斷',
+        branch: true,
+        desc: '在指定的相對方向、視野夾角與距離內掃描敵機；可選擇是否要求「無掩體遮擋（視線暢通）」。',
+        tip: '點選此晶片時，左側戰場會直接畫出它的偵測扇形！開啟「需無掩體遮擋」可避免對著牆壁空射。',
+        defaultParams: () => ({ dir: 'front', fov: 60, range: 280, requireLOS: true }),
+        paramLabel: (p) => `${{ front: '前', left: '左', right: '右', rear: '後', all: '全' }[p.dir]}${p.fov}°/${p.range}`
+      },
+      SCAN_WALL: {
+        name: '障礙偵測', en: 'WALL SCAN', short: '避障礙', cat: 'sensor', catLabel: '偵測判斷',
+        branch: true,
+        desc: '向指定相對方向發射近距測距光束，偵測競技場邊界牆或戰術掩體。',
+        tip: '強烈建議接在起點附近！偵測到前方有牆就右轉／側移脫離，防止機甲卡在柱子前原地踏步。',
+        defaultParams: () => ({ dir: 'front', range: 68 }),
+        paramLabel: (p) => `${{ front: '前', left: '左', right: '右', rear: '後' }[p.dir]}${p.range}m`
+      },
+      SCAN_THREAT: {
+        name: '來襲彈道', en: 'MISSILE WARN', short: '彈預警', cat: 'sensor', catLabel: '偵測判斷',
+        branch: true,
+        desc: '偵測周圍指定半徑內是否有正在朝自己飛來的敵方飛彈、電漿或砲彈。',
+        tip: '高手對決關鍵晶片！一旦觸發「是」，立刻接上「推進衝刺」就能帥氣甩開追蹤飛彈。',
+        defaultParams: () => ({ range: 135 }),
+        paramLabel: (p) => `半徑${p.range}m`
+      },
+      SELF_STAT: {
+        name: '自身狀態', en: 'SELF STAT', short: '自狀態', cat: 'sensor', catLabel: '偵測判斷',
+        branch: true,
+        desc: '檢查我方機體的裝甲 HP%、熱量 Heat%、推進能源 EN% 或剩餘飛彈數。',
+        tip: '開火前檢查「熱量 > 80%」若成立就終止開火，可避免機體過熱當機（過熱會強制停火並降速）！',
+        defaultParams: () => ({ stat: 'heat', op: 'gt', val: 80 }),
+        paramLabel: (p) => {
+          const s = { hp: '血', heat: '熱', en: '能', missiles: '彈' }[p.stat];
+          const unit = p.stat === 'missiles' ? '' : '%';
+          return `${s}${p.op === 'lt' ? '<' : '>'}${p.val}${unit}`;
+        }
+      },
+      MOVE_FWD: {
+        name: '前進／後退', en: 'MOVE F/B', short: '前後移', cat: 'move', catLabel: '移動指令',
+        branch: false,
+        desc: '朝目前機體正面直線前進，或保持面朝方向向後倒退。設定出口箭頭可繼續接「瞄準」或「開火」。',
+        tip: '同一運算週期內可以「移動＋瞄準＋開火」串連執行，實現邊走邊射！',
+        defaultParams: () => ({ dir: 'fwd' }),
+        paramLabel: (p) => p.dir === 'fwd' ? '向前進' : '向後退'
+      },
+      MOVE_STRAFE: {
+        name: '側向橫移', en: 'STRAFE', short: '側橫移', cat: 'move', catLabel: '移動指令',
+        branch: false,
+        desc: '面向不變，往左側或右側橫向平移。用來繞著敵人畫圓走位並閃避直線子彈。',
+        tip: '搭配「瞄準敵人」一起串連，就能自動繞著對手進行經典的圓弧風箏射擊！',
+        defaultParams: () => ({ side: 'left' }),
+        paramLabel: (p) => p.side === 'left' ? '左橫移' : '右橫移'
+      },
+      TURN: {
+        name: '轉向控制', en: 'TURN / AIM', short: '轉向', cat: 'move', catLabel: '移動指令',
+        branch: false,
+        desc: '控制機體旋轉方向：可「自動瞄準敵人」、固定左轉／右轉（繞牆用），或「背離敵人」高速脫戰。',
+        tip: '不同機體的轉速不同：輕裝「影隼」幾乎瞬間鎖定，重裝「堡壘」轉身較慢，需要預留拉距空間。',
+        defaultParams: () => ({ mode: 'aim' }),
+        paramLabel: (p) => ({ aim: '瞄準敵', left: '左旋轉', right: '右旋轉', away: '背離敵' }[p.mode])
+      },
+      BOOST: {
+        name: '推進衝刺', en: 'BOOST DASH', short: '衝刺閃', cat: 'move', catLabel: '移動指令',
+        branch: false,
+        desc: '消耗 35 點推進能源（EN），朝指定相對方向瞬間高速爆發移動，可甩脫追蹤飛彈並快速拉開角度。',
+        tip: '能源不足或冷卻中時會自動略過不卡住，建議接在「來襲彈道」的綠色（是）分支後面！',
+        defaultParams: () => ({ dir: 'right' }),
+        paramLabel: (p) => ({ left: '左閃衝', right: '右閃衝', fwd: '前突進', back: '後急撤' }[p.dir])
+      },
+      FIRE_MG: {
+        name: '脈衝機槍', en: 'PULSE MG', short: '脈衝槍', cat: 'weapon', catLabel: '武裝攻擊',
+        branch: false,
+        desc: '向正前方連射高速脈衝子彈。無限彈藥、產熱低，適合中近距離穩定壓制與收頭。',
+        tip: '直線高速彈，必須搭配「瞄準敵人」與「敵人方位(正前方)」才能發揮高命中率。',
+        defaultParams: () => ({}),
+        paramLabel: () => '高速連射'
+      },
+      FIRE_MISSILE: {
+        name: '追蹤飛彈', en: 'MISSILE', short: '追飛彈', cat: 'weapon', catLabel: '武裝攻擊',
+        branch: false,
+        desc: '發射具備自動追蹤導引能力的飛彈，能繞弧線追擊移動目標！彈藥有限，會被掩體阻擋或衝刺甩開。',
+        tip: '中遠距離極強；若飛彈打光時仍設定出口連向「脈衝機槍」，就會自動切換副武器不發呆！',
+        defaultParams: () => ({}),
+        paramLabel: () => '導引彈頭'
+      },
+      FIRE_PLASMA: {
+        name: '重型電漿', en: 'PLASMA CANNON', short: '電漿砲', cat: 'weapon', catLabel: '武裝攻擊',
+        branch: false,
+        desc: '發射高威力電漿光球，單發傷害極高，但冷卻較長且產熱顯著，須留意熱量管理。',
+        tip: '在敵人被逼到角落或中近距離正面對準時開火威力驚人，記得前面配一顆熱量檢查晶片！',
+        defaultParams: () => ({}),
+        paramLabel: () => '高傷高熱'
+      }
+    };
+
+    // =========================================================================
+    // 2. OKE CHASSIS DEFINITIONS
+    // =========================================================================
+    const CHASSIS_DEFS = {
+      light: {
+        id: 'light', name: '影隼 Valkyrie-L（輕裝高速）', short: '影隼-L',
+        hp: 340, speed: 158, turnRate: 4.9, radius: 15,
+        enMax: 100, enRegen: 22, heatCool: 22, missiles: 10, missileSalvo: 1,
+        mgDmg: 15, mgCd: 0.24, plasmaDmg: 48, plasmaCd: 1.35, dashSpeed: 410,
+        summary: 'HP 340 · 極速機動 · 飛彈×10'
+      },
+      balanced: {
+        id: 'balanced', name: '先鋒 Vanguard-M（泛用均衡）', short: '先鋒-M',
+        hp: 460, speed: 124, turnRate: 3.6, radius: 17,
+        enMax: 100, enRegen: 18, heatCool: 20, missiles: 14, missileSalvo: 2,
+        mgDmg: 18, mgCd: 0.28, plasmaDmg: 58, plasmaCd: 1.3, dashSpeed: 355,
+        summary: 'HP 460 · 均衡雙發飛彈 · 飛彈×14'
+      },
+      heavy: {
+        id: 'heavy', name: '堡壘 Bastion-H（重裝砲擊）', short: '堡壘-H',
+        hp: 640, speed: 92, turnRate: 2.35, radius: 20,
+        enMax: 100, enRegen: 14, heatCool: 26, missiles: 18, missileSalvo: 2,
+        mgDmg: 21, mgCd: 0.30, plasmaDmg: 74, plasmaCd: 1.15, dashSpeed: 280,
+        summary: 'HP 640 · 高散熱重砲 · 飛彈×18'
+      }
+    };
+
+    // =========================================================================
+    // 3. HELPER TO BUILD GRIDS CLEANLY
+    // =========================================================================
+    function createEmptyGrid() {
+      const grid = Array.from({ length: GRID_H }, () => Array(GRID_W).fill(null));
+      grid[0][0] = { type: 'START', outDir: 'R', params: {} };
+      return grid;
+    }
+
+    function cellSpec(type, params, dirs) {
+      const def = CHIP_DEFS[type];
+      const base = { type, params: { ...def.defaultParams(), ...(params || {}) } };
+      if (def.branch) {
+        base.trueDir = (dirs && dirs.t) || 'R';
+        base.falseDir = (dirs && dirs.f) || 'D';
+      } else {
+        base.outDir = (dirs && dirs.o) || 'NONE';
+      }
+      return base;
+    }
+
+    function buildPresetGrid(presetKey) {
+      const g = createEmptyGrid();
+      if (presetKey === 'empty') return g;
+
+      if (presetKey === 'beginner') {
+        // Clean 7-chip beginner tracker:
+        // (0,0)START->R (1,0)TURN(aim)->R (2,0)SCAN_DIST(>185)->T:D,F:R (3,0)WIRE->D
+        //                                 (2,1)MOVE_FWD(fwd)->R (3,1)SCAN_ANGLE(front)->T:R,F:NONE (4,1)FIRE_MG
+        g[0][0] = cellSpec('START', {}, { o: 'R' });
+        g[0][1] = cellSpec('TURN', { mode: 'aim' }, { o: 'R' });
+        g[0][2] = cellSpec('SCAN_DIST', { op: 'gt', dist: 185 }, { t: 'D', f: 'R' });
+        g[0][3] = cellSpec('WIRE', {}, { o: 'D' });
+        g[1][2] = cellSpec('MOVE_FWD', { dir: 'fwd' }, { o: 'R' });
+        g[1][3] = cellSpec('SCAN_ANGLE', { zone: 'front' }, { t: 'R', f: 'NONE' });
+        g[1][4] = cellSpec('FIRE_MG', {}, { o: 'NONE' });
+        return g;
+      }
+
+      if (presetKey === 'kiter') {
+        // Wall avoidance + distance band (back / strafe / fwd) + heat guard + missile/MG rotation
+        g[0][0] = cellSpec('START', {}, { o: 'R' });
+        g[0][1] = cellSpec('SCAN_WALL', { dir: 'front', range: 64 }, { t: 'D', f: 'R' });
+        g[1][1] = cellSpec('TURN', { mode: 'right' }, { o: 'D' });
+        g[2][1] = cellSpec('MOVE_FWD', { dir: 'fwd' }, { o: 'NONE' });
+
+        g[0][2] = cellSpec('TURN', { mode: 'aim' }, { o: 'R' });
+        g[0][3] = cellSpec('SCAN_DIST', { op: 'lt', dist: 140 }, { t: 'D', f: 'R' });
+        g[1][3] = cellSpec('MOVE_FWD', { dir: 'back' }, { o: 'D' });
+        g[2][3] = cellSpec('WIRE', {}, { o: 'R' });
+
+        g[0][4] = cellSpec('SCAN_DIST', { op: 'gt', dist: 255 }, { t: 'R', f: 'D' });
+        g[0][5] = cellSpec('MOVE_FWD', { dir: 'fwd' }, { o: 'D' });
+        g[1][5] = cellSpec('WIRE', {}, { o: 'D' });
+
+        g[1][4] = cellSpec('MOVE_STRAFE', { side: 'left' }, { o: 'D' });
+        g[2][4] = cellSpec('WIRE', {}, { o: 'R' });
+
+        // Converge at (2,5): heat check -> aim check -> missile every 4 ticks + MG fallback
+        g[2][5] = cellSpec('SELF_STAT', { stat: 'heat', op: 'gt', val: 78 }, { t: 'NONE', f: 'R' });
+        g[2][6] = cellSpec('SCAN_ANGLE', { zone: 'front' }, { t: 'R', f: 'NONE' });
+        g[2][7] = cellSpec('COUNTER', { target: 4 }, { t: 'D', f: 'R' });
+        g[2][8] = cellSpec('FIRE_MG', {}, { o: 'NONE' });
+        g[3][7] = cellSpec('FIRE_MISSILE', {}, { o: 'R' });
+        g[3][8] = cellSpec('WIRE', {}, { o: 'U' });
+        return g;
+      }
+
+      if (presetKey === 'ace') {
+        // Anti-missile dash + LOS-aware cover flanking + dynamic strafe + heat-guarded Plasma/Missile/MG
+        g[0][0] = cellSpec('START', {}, { o: 'R' });
+        // 1. Incoming missile/threat dodge!
+        g[0][1] = cellSpec('SCAN_THREAT', { range: 135 }, { t: 'D', f: 'R' });
+        g[1][1] = cellSpec('BOOST', { dir: 'right' }, { o: 'D' });
+        g[2][1] = cellSpec('TURN', { mode: 'aim' }, { o: 'R' });
+
+        // 2. Wall avoidance (front)
+        g[0][2] = cellSpec('SCAN_WALL', { dir: 'front', range: 62 }, { t: 'D', f: 'R' });
+        g[1][2] = cellSpec('MOVE_STRAFE', { side: 'right' }, { o: 'D' });
+        g[2][2] = cellSpec('TURN', { mode: 'aim' }, { o: 'R' });
+
+        // 3. Normal engagement: aim -> check LOS cone -> if blocked by cover, strafe left to flank!
+        g[0][3] = cellSpec('TURN', { mode: 'aim' }, { o: 'R' });
+        g[0][4] = cellSpec('SCAN_CONE', { dir: 'front', fov: 120, range: 450, requireLOS: true }, { t: 'R', f: 'D' });
+        g[1][4] = cellSpec('MOVE_STRAFE', { side: 'left' }, { o: 'NONE' });
+
+        // 4. Clear LOS path: distance control with alternating strafe direction
+        g[0][5] = cellSpec('SCAN_DIST', { op: 'gt', dist: 240 }, { t: 'D', f: 'R' });
+        g[1][5] = cellSpec('MOVE_FWD', { dir: 'fwd' }, { o: 'D' });
+
+        g[0][6] = cellSpec('SCAN_DIST', { op: 'lt', dist: 135 }, { t: 'D', f: 'R' });
+        g[1][6] = cellSpec('MOVE_FWD', { dir: 'back' }, { o: 'D' });
+
+        g[0][7] = cellSpec('COUNTER', { target: 8 }, { t: 'R', f: 'D' });
+        g[0][8] = cellSpec('MOVE_STRAFE', { side: 'right' }, { o: 'D' });
+        g[1][8] = cellSpec('WIRE', {}, { o: 'D' });
+        g[1][7] = cellSpec('MOVE_STRAFE', { side: 'left' }, { o: 'D' });
+
+        // Converge all combat branches onto row 2 -> (2,8) heat guard -> weapon suite
+        g[2][3] = cellSpec('WIRE', {}, { o: 'R' });
+        g[2][4] = cellSpec('WIRE', {}, { o: 'R' });
+        g[2][5] = cellSpec('WIRE', {}, { o: 'R' });
+        g[2][6] = cellSpec('WIRE', {}, { o: 'R' });
+        g[2][7] = cellSpec('WIRE', {}, { o: 'R' });
+        g[2][8] = cellSpec('SELF_STAT', { stat: 'heat', op: 'gt', val: 76 }, { t: 'NONE', f: 'D' });
+
+        // Row 3..4 Weapon control:
+        g[3][8] = cellSpec('SCAN_ANGLE', { zone: 'front' }, { t: 'L', f: 'NONE' });
+        g[3][7] = cellSpec('COUNTER', { target: 3 }, { t: 'D', f: 'L' });
+        g[4][7] = cellSpec('FIRE_MISSILE', {}, { o: 'L' });
+        g[4][6] = cellSpec('FIRE_PLASMA', {}, { o: 'U' });
+        g[3][6] = cellSpec('FIRE_MG', {}, { o: 'NONE' });
+        return g;
+      }
+
+      return g;
+    }
+
+    // =========================================================================
+    // 4. MISSIONS & ENEMY AI PROGRAMS
+    // =========================================================================
+    function buildEnemyGrid(kind) {
+      const g = createEmptyGrid();
+      if (kind === 'target') {
+        // Stationary turret that turns slowly and shoots occasionally
+        g[0][0] = cellSpec('START', {}, { o: 'R' });
+        g[0][1] = cellSpec('TURN', { mode: 'aim' }, { o: 'R' });
+        g[0][2] = cellSpec('COUNTER', { target: 6 }, { t: 'R', f: 'NONE' });
+        g[0][3] = cellSpec('SCAN_ANGLE', { zone: 'front' }, { t: 'R', f: 'NONE' });
+        g[0][4] = cellSpec('FIRE_MG', {}, { o: 'NONE' });
+        return g;
+      }
+      if (kind === 'patrol') {
+        // Approaches to mid-range, avoids walls, fires MG
+        g[0][0] = cellSpec('START', {}, { o: 'R' });
+        g[0][1] = cellSpec('SCAN_WALL', { dir: 'front', range: 65 }, { t: 'D', f: 'R' });
+        g[1][1] = cellSpec('TURN', { mode: 'left' }, { o: 'D' });
+        g[2][1] = cellSpec('MOVE_FWD', { dir: 'fwd' }, { o: 'NONE' });
+        g[0][2] = cellSpec('TURN', { mode: 'aim' }, { o: 'R' });
+        g[0][3] = cellSpec('SCAN_DIST', { op: 'gt', dist: 195 }, { t: 'D', f: 'R' });
+        g[1][3] = cellSpec('MOVE_FWD', { dir: 'fwd' }, { o: 'R' });
+        g[0][4] = cellSpec('MOVE_STRAFE', { side: 'right' }, { o: 'D' });
+        g[1][4] = cellSpec('SELF_STAT', { stat: 'heat', op: 'gt', val: 75 }, { t: 'NONE', f: 'R' });
+        g[1][5] = cellSpec('SCAN_ANGLE', { zone: 'front' }, { t: 'R', f: 'NONE' });
+        g[1][6] = cellSpec('FIRE_MG', {}, { o: 'NONE' });
+        return g;
+      }
+      if (kind === 'missile_skirmisher') {
+        // Fast kiter with frequent missiles
+        g[0][0] = cellSpec('START', {}, { o: 'R' });
+        g[0][1] = cellSpec('SCAN_WALL', { dir: 'front', range: 60 }, { t: 'D', f: 'R' });
+        g[1][1] = cellSpec('TURN', { mode: 'right' }, { o: 'D' });
+        g[2][1] = cellSpec('MOVE_FWD', { dir: 'fwd' }, { o: 'NONE' });
+        g[0][2] = cellSpec('TURN', { mode: 'aim' }, { o: 'R' });
+        g[0][3] = cellSpec('SCAN_DIST', { op: 'lt', dist: 180 }, { t: 'D', f: 'R' });
+        g[1][3] = cellSpec('MOVE_FWD', { dir: 'back' }, { o: 'R' });
+        g[0][4] = cellSpec('MOVE_STRAFE', { side: 'left' }, { o: 'D' });
+        g[1][4] = cellSpec('SELF_STAT', { stat: 'heat', op: 'gt', val: 80 }, { t: 'NONE', f: 'R' });
+        g[1][5] = cellSpec('COUNTER', { target: 3 }, { t: 'D', f: 'R' });
+        g[2][5] = cellSpec('FIRE_MISSILE', {}, { o: 'R' });
+        g[2][6] = cellSpec('WIRE', {}, { o: 'U' });
+        g[1][6] = cellSpec('SCAN_ANGLE', { zone: 'front' }, { t: 'R', f: 'NONE' });
+        g[1][7] = cellSpec('FIRE_MG', {}, { o: 'NONE' });
+        return g;
+      }
+      if (kind === 'heavy_artillery') {
+        // Heavy plasma + missile suppression
+        g[0][0] = cellSpec('START', {}, { o: 'R' });
+        g[0][1] = cellSpec('TURN', { mode: 'aim' }, { o: 'R' });
+        g[0][2] = cellSpec('SCAN_DIST', { op: 'gt', dist: 270 }, { t: 'D', f: 'R' });
+        g[1][2] = cellSpec('MOVE_FWD', { dir: 'fwd' }, { o: 'R' });
+        g[0][3] = cellSpec('MOVE_STRAFE', { side: 'right' }, { o: 'D' });
+        g[1][3] = cellSpec('SELF_STAT', { stat: 'heat', op: 'gt', val: 72 }, { t: 'NONE', f: 'R' });
+        g[1][4] = cellSpec('SCAN_ANGLE', { zone: 'front' }, { t: 'R', f: 'NONE' });
+        g[1][5] = cellSpec('COUNTER', { target: 4 }, { t: 'D', f: 'R' });
+        g[2][5] = cellSpec('FIRE_MISSILE', {}, { o: 'NONE' });
+        g[1][6] = cellSpec('FIRE_PLASMA', {}, { o: 'R' });
+        g[1][7] = cellSpec('FIRE_MG', {}, { o: 'NONE' });
+        return g;
+      }
+      // Boss: Ace Crimson Reaper
+      return buildPresetGrid('ace');
+    }
+
+    const MISSIONS = [
+      {
+        id: 'm1',
+        name: '關卡 1：靶場基礎',
+        badge: '1v1 · 入門',
+        desc: '靜止標靶只會慢速點射。練習最基礎的「瞄準敵人 → 接近 → 判斷正前方 → 脈衝機槍」迴圈。',
+        obstacles: [
+          { x: 355, y: 70, w: 50, h: 75 },
+          { x: 355, y: 315, w: 50, h: 75 }
+        ],
+        playerSpawns: [{ x: 140, y: 230, angle: 0 }],
+        enemies: [
+          { name: '訓練標靶 MK-I', chassis: 'light', hpScale: 0.72, x: 610, y: 230, angle: Math.PI, ai: 'target' }
+        ]
+      },
+      {
+        id: 'm2',
+        name: '關卡 2：巡邏守衛',
+        badge: '1v1 · 基礎戰術',
+        desc: '敵機會移動、避牆並持續反擊。試著加入「障礙偵測」與「敵人距離」來保持最佳交戰距離。',
+        obstacles: [
+          { x: 280, y: 120, w: 46, h: 95 },
+          { x: 434, y: 245, w: 46, h: 95 }
+        ],
+        playerSpawns: [{ x: 120, y: 230, angle: 0 }],
+        enemies: [
+          { name: '先鋒巡邏機', chassis: 'balanced', hpScale: 0.9, x: 635, y: 230, angle: Math.PI, ai: 'patrol' }
+        ]
+      },
+      {
+        id: 'm3',
+        name: '關卡 3：飛彈遊俠',
+        badge: '1v1 · 反飛彈訓練',
+        desc: '高速輕裝敵機會邊側移邊發射追蹤飛彈！加入「來襲彈道 → 推進衝刺」可大幅降低受彈率。',
+        obstacles: [
+          { x: 220, y: 105, w: 54, h: 54 },
+          { x: 486, y: 105, w: 54, h: 54 },
+          { x: 220, y: 301, w: 54, h: 54 },
+          { x: 486, y: 301, w: 54, h: 54 }
+        ],
+        playerSpawns: [{ x: 115, y: 230, angle: 0 }],
+        enemies: [
+          { name: '影隼游擊手', chassis: 'light', hpScale: 1.0, x: 645, y: 230, angle: Math.PI, ai: 'missile_skirmisher' }
+        ]
+      },
+      {
+        id: 'm4',
+        name: '關卡 4：雙機編隊戰',
+        badge: '2v2 · 小隊協同',
+        desc: '我方同時出動 2 架載入同一晶片 AI 的 OKE，對抗敵方「高速遊俠＋重裝砲擊」混編小隊！',
+        obstacles: [
+          { x: 345, y: 190, w: 70, h: 80 },
+          { x: 195, y: 70, w: 45, h: 70 },
+          { x: 520, y: 320, w: 45, h: 70 }
+        ],
+        playerSpawns: [
+          { x: 110, y: 145, angle: 0 },
+          { x: 110, y: 315, angle: 0 }
+        ],
+        enemies: [
+          { name: '敵影隼 Alpha', chassis: 'light', hpScale: 0.72, x: 645, y: 135, angle: Math.PI, ai: 'missile_skirmisher' },
+          { name: '敵堡壘 Beta', chassis: 'heavy', hpScale: 0.62, x: 645, y: 325, angle: Math.PI, ai: 'heavy_artillery' }
+        ]
+      },
+      {
+        id: 'm5',
+        name: '關卡 5：競技場王牌',
+        badge: '1v1 · BOSS 戰',
+        desc: '終極考驗！王牌機「赤紅死神」具備閃彈、控溫、掩體繞射與多武器切換 AI，用你的設計擊敗它！',
+        obstacles: [
+          { x: 255, y: 130, w: 56, h: 60 },
+          { x: 449, y: 270, w: 56, h: 60 },
+          { x: 449, y: 110, w: 44, h: 44 },
+          { x: 267, y: 306, w: 44, h: 44 }
+        ],
+        playerSpawns: [{ x: 110, y: 230, angle: 0 }],
+        enemies: [
+          { name: '赤紅死神 (ACE)', chassis: 'balanced', hpScale: 1.15, x: 650, y: 230, angle: Math.PI, ai: 'boss' }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 5. SIMULATION & CHIP VM ENGINE (Deterministic, Clean & Debuggable)
+    // =========================================================================
+    function normAngle(a) {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    }
+
+    function dist2D(x1, y1, x2, y2) {
+      return Math.hypot(x2 - x1, y2 - y1);
+    }
+
+    function segmentIntersectsRect(x1, y1, x2, y2, r) {
+      // Liang-Barsky line-segment vs AABB intersection
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      let t0 = 0, t1 = 1;
+      const checks = [
+        [-dx, x1 - r.x],
+        [dx, (r.x + r.w) - x1],
+        [-dy, y1 - r.y],
+        [dy, (r.y + r.h) - y1]
+      ];
+      for (const [p, q] of checks) {
+        if (Math.abs(p) < 1e-8) {
+          if (q < 0) return false;
+        } else {
+          const t = q / p;
+          if (p < 0) {
+            if (t > t1) return false;
+            if (t > t0) t0 = t;
+          } else {
+            if (t < t0) return false;
+            if (t < t1) t1 = t;
+          }
+        }
+      }
+      return t0 <= t1;
+    }
+
+    function hasLineOfSight(x1, y1, x2, y2, obstacles) {
+      for (const ob of obstacles) {
+        if (segmentIntersectsRect(x1, y1, x2, y2, ob)) return false;
+      }
+      return true;
+    }
+
+    function rayHitsWallOrObstacle(x, y, angle, maxDist, obstacles) {
+      const steps = 12;
+      for (let i = 1; i <= steps; i++) {
+        const d = (maxDist * i) / steps;
+        const px = x + Math.cos(angle) * d;
+        const py = y + Math.sin(angle) * d;
+        if (px < 12 || px > ARENA_W - 12 || py < 12 || py > ARENA_H - 12) return true;
+        for (const ob of obstacles) {
+          if (px >= ob.x - 4 && px <= ob.x + ob.w + 4 && py >= ob.y - 4 && py <= ob.y + ob.h + 4) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function createMech({ id, name, team, chassisId, x, y, angle, grid, hpScale = 1 }) {
+      const ch = CHASSIS_DEFS[chassisId];
+      const maxHp = Math.round(ch.hp * hpScale);
+      return {
+        id, name, team, chassisId, ch,
+        x, y, vx: 0, vy: 0, angle,
+        hp: maxHp, maxHp,
+        heat: 0, overheated: false,
+        en: ch.enMax,
+        missiles: ch.missiles,
+        mgCd: 0, missileCd: 0, plasmaCd: 0, dashCd: 0, dashTimer: 0, dashVx: 0, dashVy: 0,
+        alive: true,
+        grid,
+        counters: {},
+        intent: { moveFwd: 0, strafe: 0, turnMode: null, fireMG: false, fireMissile: false, firePlasma: false, boostDir: null },
+        lastTrace: [],
+        lastActiveSensors: [],
+        stats: { shots: 0, hits: 0, dmgDealt: 0 }
+      };
+    }
+
+    function findNearestEnemy(mech, allMechs) {
+      let best = null;
+      let bestD = Infinity;
+      for (const other of allMechs) {
+        if (!other.alive || other.team === mech.team) continue;
+        const d = dist2D(mech.x, mech.y, other.x, other.y);
+        if (d < bestD) {
+          bestD = d;
+          best = other;
+        }
+      }
+      return { enemy: best, dist: bestD };
+    }
+
+    function evaluateChipGrid(mech, state) {
+      const intent = {
+        moveFwd: 0, strafe: 0, turnMode: null,
+        fireMG: false, fireMissile: false, firePlasma: false, boostDir: null
+      };
+      const trace = [];
+      const activeSensors = [];
+      const visited = new Set();
+
+      const { enemy, dist: enemyDist } = findNearestEnemy(mech, state.mechs);
+      let relAngle = 0;
+      if (enemy) {
+        const absAngle = Math.atan2(enemy.y - mech.y, enemy.x - mech.x);
+        relAngle = normAngle(absAngle - mech.angle);
+      }
+
+      let cx = 0, cy = 0;
+      const MAX_STEPS = 32;
+
+      for (let step = 0; step < MAX_STEPS; step++) {
+        if (cx < 0 || cx >= GRID_W || cy < 0 || cy >= GRID_H) break;
+        const cell = mech.grid[cy][cx];
+        if (!cell) break;
+        const key = `${cx},${cy}`;
+        if (visited.has(key)) break; // Prevent infinite loops safely
+        visited.add(key);
+
+        const def = CHIP_DEFS[cell.type];
+        const p = cell.params || {};
+        let nextDir = 'NONE';
+        let branchResult = null;
+        let desc = def.name;
+
+        switch (cell.type) {
+          case 'START':
+            nextDir = cell.outDir || 'NONE';
+            break;
+
+          case 'WIRE':
+            nextDir = cell.outDir || 'NONE';
+            break;
+
+          case 'COUNTER': {
+            const cVal = (mech.counters[key] || 0) + 1;
+            const target = Math.max(2, Number(p.target) || 4);
+            if (cVal >= target) {
+              mech.counters[key] = 0;
+              branchResult = true;
+            } else {
+              mech.counters[key] = cVal;
+              branchResult = false;
+            }
+            desc = `計數(${branchResult ? target : cVal}/${target})`;
+            nextDir = branchResult ? cell.trueDir : cell.falseDir;
+            break;
+          }
+
+          case 'RANDOM': {
+            const chance = Math.max(1, Math.min(99, Number(p.chance) || 50));
+            branchResult = (Math.random() * 100) < chance;
+            desc = `隨機(${chance}%)`;
+            nextDir = branchResult ? cell.trueDir : cell.falseDir;
+            break;
+          }
+
+          case 'SCAN_ANGLE': {
+            const deg = (relAngle * 180) / Math.PI;
+            if (!enemy) {
+              branchResult = false;
+            } else if (p.zone === 'front') {
+              branchResult = Math.abs(deg) <= 22;
+            } else if (p.zone === 'left') {
+              branchResult = deg < -22 && deg > -155;
+            } else if (p.zone === 'right') {
+              branchResult = deg > 22 && deg < 155;
+            } else {
+              branchResult = Math.abs(deg) >= 135;
+            }
+            desc = `敵方位(${def.paramLabel(p)})`;
+            nextDir = branchResult ? cell.trueDir : cell.falseDir;
+            break;
+          }
+
+          case 'SCAN_DIST': {
+            const threshold = Number(p.dist) || 180;
+            if (!enemy) branchResult = false;
+            else branchResult = p.op === 'lt' ? (enemyDist < threshold) : (enemyDist > threshold);
+            desc = `敵距(${def.paramLabel(p)},現${enemy ? Math.round(enemyDist) : '--'}m)`;
+            nextDir = branchResult ? cell.trueDir : cell.falseDir;
+            break;
+          }
+
+          case 'SCAN_CONE': {
+            const range = Number(p.range) || 280;
+            const fovRad = ((Number(p.fov) || 60) * Math.PI) / 180;
+            const offsetMap = { front: 0, right: Math.PI / 2, rear: Math.PI, left: -Math.PI / 2, all: 0 };
+            const offset = offsetMap[p.dir] || 0;
+            if (!enemy || enemyDist > range) {
+              branchResult = false;
+            } else {
+              const inAngle = p.dir === 'all' ? true : (Math.abs(normAngle(relAngle - offset)) <= fovRad / 2);
+              const losOk = p.requireLOS ? hasLineOfSight(mech.x, mech.y, enemy.x, enemy.y, state.obstacles) : true;
+              branchResult = inAngle && losOk;
+            }
+            activeSensors.push({ kind: 'cone', dir: p.dir, fov: Number(p.fov) || 60, range, hit: branchResult });
+            desc = `扇形掃(${def.paramLabel(p)})`;
+            nextDir = branchResult ? cell.trueDir : cell.falseDir;
+            break;
+          }
+
+          case 'SCAN_WALL': {
+            const range = Number(p.range) || 68;
+            const offsetMap = { front: 0, right: Math.PI / 2, rear: Math.PI, left: -Math.PI / 2 };
+            const baseAngle = mech.angle + (offsetMap[p.dir] || 0);
+            // 3-ray fan so corners are caught reliably
+            const hit =
+              rayHitsWallOrObstacle(mech.x, mech.y, baseAngle, range, state.obstacles) ||
+              rayHitsWallOrObstacle(mech.x, mech.y, baseAngle - 0.35, range * 0.88, state.obstacles) ||
+              rayHitsWallOrObstacle(mech.x, mech.y, baseAngle + 0.35, range * 0.88, state.obstacles);
+            branchResult = hit;
+            activeSensors.push({ kind: 'wall', angle: baseAngle, range, hit });
+            desc = `障礙(${def.paramLabel(p)})`;
+            nextDir = branchResult ? cell.trueDir : cell.falseDir;
+            break;
+          }
+
+          case 'SCAN_THREAT': {
+            const range = Number(p.range) || 135;
+            let threat = false;
+            for (const proj of state.projectiles) {
+              if (proj.team === mech.team) continue;
+              const d = dist2D(mech.x, mech.y, proj.x, proj.y);
+              if (d <= range) {
+                // Check if moving roughly toward mech
+                const toMechX = mech.x - proj.x;
+                const toMechY = mech.y - proj.y;
+                const dot = toMechX * proj.vx + toMechY * proj.vy;
+                if (dot > 0 || proj.kind === 'missile') {
+                  threat = true;
+                  break;
+                }
+              }
+            }
+            branchResult = threat;
+            activeSensors.push({ kind: 'threat', range, hit: threat });
+            desc = `彈預警(${range}m)`;
+            nextDir = branchResult ? cell.trueDir : cell.falseDir;
+            break;
+          }
+
+          case 'SELF_STAT': {
+            let cur = 0;
+            if (p.stat === 'hp') cur = (mech.hp / mech.maxHp) * 100;
+            else if (p.stat === 'heat') cur = mech.heat;
+            else if (p.stat === 'en') cur = (mech.en / mech.ch.enMax) * 100;
+            else if (p.stat === 'missiles') cur = mech.missiles;
+            const val = Number(p.val) || 0;
+            branchResult = p.op === 'lt' ? (cur < val) : (cur > val);
+            desc = `自狀態(${def.paramLabel(p)})`;
+            nextDir = branchResult ? cell.trueDir : cell.falseDir;
+            break;
+          }
+
+          case 'MOVE_FWD':
+            intent.moveFwd = p.dir === 'back' ? -1 : 1;
+            desc = p.dir === 'back' ? '後退' : '前進';
+            nextDir = cell.outDir || 'NONE';
+            break;
+
+          case 'MOVE_STRAFE':
+            intent.strafe = p.side === 'right' ? 1 : -1;
+            desc = p.side === 'right' ? '右橫移' : '左橫移';
+            nextDir = cell.outDir || 'NONE';
+            break;
+
+          case 'TURN':
+            intent.turnMode = p.mode || 'aim';
+            desc = def.paramLabel(p);
+            nextDir = cell.outDir || 'NONE';
+            break;
+
+          case 'BOOST':
+            intent.boostDir = p.dir || 'right';
+            desc = `衝刺(${def.paramLabel(p)})`;
+            nextDir = cell.outDir || 'NONE';
+            break;
+
+          case 'FIRE_MG':
+            intent.fireMG = true;
+            desc = '射擊:脈衝槍';
+            nextDir = cell.outDir || 'NONE';
+            break;
+
+          case 'FIRE_MISSILE':
+            intent.fireMissile = true;
+            desc = '射擊:追飛彈';
+            nextDir = cell.outDir || 'NONE';
+            break;
+
+          case 'FIRE_PLASMA':
+            intent.firePlasma = true;
+            desc = '射擊:電漿砲';
+            nextDir = cell.outDir || 'NONE';
+            break;
+        }
+
+        trace.push({ x: cx, y: cy, type: cell.type, desc, branchResult });
+
+        if (!nextDir || nextDir === 'NONE' || !DIRS[nextDir]) break;
+        cx += DIRS[nextDir].dx;
+        cy += DIRS[nextDir].dy;
+      }
+
+      mech.intent = intent;
+      mech.lastTrace = trace;
+      mech.lastActiveSensors = activeSensors;
+    }
+
+    function spawnParticles(state, x, y, count, colorVar, speed = 110, life = 0.4) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = speed * (0.35 + Math.random() * 0.75);
+        state.particles.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          life: life * (0.6 + Math.random() * 0.6),
+          maxLife: life,
+          size: 2 + Math.random() * 2.5,
+          colorVar
+        });
+      }
+    }
+
+    function resolveCircleRect(mech, rect) {
+      const closestX = Math.max(rect.x, Math.min(mech.x, rect.x + rect.w));
+      const closestY = Math.max(rect.y, Math.min(mech.y, rect.y + rect.h));
+      const dx = mech.x - closestX;
+      const dy = mech.y - closestY;
+      const distSq = dx * dx + dy * dy;
+      const r = mech.ch.radius;
+      if (distSq < r * r) {
+        const d = Math.sqrt(distSq);
+        if (d > 0.0001) {
+          const push = r - d;
+          mech.x += (dx / d) * push;
+          mech.y += (dy / d) * push;
+        } else {
+          // Inside rect fallback: push out along nearest edge
+          const leftPen = Math.abs(mech.x - rect.x);
+          const rightPen = Math.abs(rect.x + rect.w - mech.x);
+          const topPen = Math.abs(mech.y - rect.y);
+          const botPen = Math.abs(rect.y + rect.h - mech.y);
+          const minP = Math.min(leftPen, rightPen, topPen, botPen);
+          if (minP === leftPen) mech.x = rect.x - r;
+          else if (minP === rightPen) mech.x = rect.x + rect.w + r;
+          else if (minP === topPen) mech.y = rect.y - r;
+          else mech.y = rect.y + rect.h + r;
+        }
+      }
+    }
+
+    function stepPhysics(state, dt) {
+      if (state.winner) return;
+      state.time += dt;
+      state.tickAccum += dt;
+
+      // Run AI ticks at fixed 10Hz
+      while (state.tickAccum >= TICK_DT) {
+        state.tickAccum -= TICK_DT;
+        state.tickCount += 1;
+        for (const m of state.mechs) {
+          if (m.alive) evaluateChipGrid(m, state);
+        }
+      }
+
+      // Update mechs
+      for (const m of state.mechs) {
+        if (!m.alive) continue;
+        const ch = m.ch;
+
+        // Cooldowns & recovery
+        m.mgCd = Math.max(0, m.mgCd - dt);
+        m.missileCd = Math.max(0, m.missileCd - dt);
+        m.plasmaCd = Math.max(0, m.plasmaCd - dt);
+        m.dashCd = Math.max(0, m.dashCd - dt);
+        m.en = Math.min(ch.enMax, m.en + ch.enRegen * dt);
+
+        const coolRate = m.overheated ? ch.heatCool * 1.25 : ch.heatCool;
+        m.heat = Math.max(0, m.heat - coolRate * dt);
+        if (m.overheated && m.heat <= 35) m.overheated = false;
+
+        // Turning
+        const { enemy } = findNearestEnemy(m, state.mechs);
+        if (m.intent.turnMode === 'aim' && enemy) {
+          const targetAngle = Math.atan2(enemy.y - m.y, enemy.x - m.x);
+          const diff = normAngle(targetAngle - m.angle);
+          const maxTurn = ch.turnRate * dt;
+          m.angle = normAngle(m.angle + Math.max(-maxTurn, Math.min(maxTurn, diff)));
+        } else if (m.intent.turnMode === 'away' && enemy) {
+          const targetAngle = Math.atan2(m.y - enemy.y, m.x - enemy.x);
+          const diff = normAngle(targetAngle - m.angle);
+          const maxTurn = ch.turnRate * dt;
+          m.angle = normAngle(m.angle + Math.max(-maxTurn, Math.min(maxTurn, diff)));
+        } else if (m.intent.turnMode === 'left') {
+          m.angle = normAngle(m.angle - ch.turnRate * dt);
+        } else if (m.intent.turnMode === 'right') {
+          m.angle = normAngle(m.angle + ch.turnRate * dt);
+        }
+
+        // Boost dash trigger
+        if (m.intent.boostDir && m.dashCd <= 0 && m.en >= 35 && !m.overheated) {
+          const dirOffsets = { fwd: 0, right: Math.PI / 2, back: Math.PI, left: -Math.PI / 2 };
+          const dAngle = m.angle + (dirOffsets[m.intent.boostDir] || 0);
+          m.en -= 35;
+          m.heat = Math.min(100, m.heat + 8);
+          m.dashCd = 1.05;
+          m.dashTimer = 0.22;
+          m.dashVx = Math.cos(dAngle) * ch.dashSpeed;
+          m.dashVy = Math.sin(dAngle) * ch.dashSpeed;
+          spawnParticles(state, m.x, m.y, 10, '--chart-1', 130, 0.32);
+        }
+
+        // Velocity calculation
+        const moveScale = m.overheated ? 0.65 : 1.0;
+        if (m.dashTimer > 0) {
+          m.dashTimer = Math.max(0, m.dashTimer - dt);
+          m.vx = m.dashVx;
+          m.vy = m.dashVy;
+          if (Math.random() < 0.7) {
+            state.particles.push({
+              x: m.x, y: m.y, vx: -m.vx * 0.15, vy: -m.vy * 0.15,
+              life: 0.2, maxLife: 0.2, size: 3.5, colorVar: '--chart-1'
+            });
+          }
+        } else {
+          let fx = Math.cos(m.angle) * m.intent.moveFwd;
+          let fy = Math.sin(m.angle) * m.intent.moveFwd;
+          // Right vector = (-sin, cos) in canvas Y-down coordinates!
+          const rx = -Math.sin(m.angle) * m.intent.strafe;
+          const ry = Math.cos(m.angle) * m.intent.strafe;
+          let dx = fx + rx;
+          let dy = fy + ry;
+          const mag = Math.hypot(dx, dy);
+          if (mag > 0.001) {
+            dx /= mag; dy /= mag;
+            const sp = ch.speed * moveScale * (m.intent.moveFwd < 0 ? 0.84 : 1.0);
+            m.vx = dx * sp;
+            m.vy = dy * sp;
+          } else {
+            m.vx *= 0.8;
+            m.vy *= 0.8;
+          }
+        }
+
+        m.x += m.vx * dt;
+        m.y += m.vy * dt;
+
+        // Arena wall clamping
+        const pad = ch.radius + 8;
+        m.x = Math.max(pad, Math.min(ARENA_W - pad, m.x));
+        m.y = Math.max(pad, Math.min(ARENA_H - pad, m.y));
+
+        // Obstacles collision
+        for (const ob of state.obstacles) {
+          resolveCircleRect(m, ob);
+        }
+
+        // Weapon Firing
+        if (!m.overheated) {
+          // 1. Pulse MG
+          if (m.intent.fireMG && m.mgCd <= 0) {
+            m.mgCd = ch.mgCd;
+            m.heat = Math.min(100, m.heat + 6.5);
+            if (m.heat >= 100) m.overheated = true;
+            const spread = (Math.random() - 0.5) * 0.055;
+            const a = m.angle + spread;
+            const speed = 470;
+            state.projectiles.push({
+              kind: 'mg', team: m.team, ownerId: m.id,
+              x: m.x + Math.cos(m.angle) * (ch.radius + 6),
+              y: m.y + Math.sin(m.angle) * (ch.radius + 6),
+              vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+              angle: a, dmg: ch.mgDmg, radius: 3.5, life: 1.4, targetId: null
+            });
+            m.stats.shots += 1;
+          }
+
+          // 2. Homing Missile
+          if (m.intent.fireMissile && m.missileCd <= 0 && m.missiles > 0) {
+            const count = Math.min(ch.missileSalvo, m.missiles);
+            m.missiles -= count;
+            m.missileCd = 1.45;
+            m.heat = Math.min(100, m.heat + 15);
+            if (m.heat >= 100) m.overheated = true;
+            for (let i = 0; i < count; i++) {
+              const sideSign = count === 1 ? 0 : (i === 0 ? -1 : 1);
+              const launchAngle = normAngle(m.angle + sideSign * 0.38);
+              const speed = 255;
+              state.projectiles.push({
+                kind: 'missile', team: m.team, ownerId: m.id,
+                x: m.x + Math.cos(launchAngle) * (ch.radius + 5),
+                y: m.y + Math.sin(launchAngle) * (ch.radius + 5),
+                vx: Math.cos(launchAngle) * speed,
+                vy: Math.sin(launchAngle) * speed,
+                speed, angle: launchAngle, turnRate: 2.85,
+                dmg: 36, radius: 5, life: 3.1,
+                targetId: enemy ? enemy.id : null,
+                trail: []
+              });
+              m.stats.shots += 1;
+            }
+          }
+
+          // 3. Heavy Plasma
+          if (m.intent.firePlasma && m.plasmaCd <= 0) {
+            m.plasmaCd = ch.plasmaCd;
+            m.heat = Math.min(100, m.heat + 28);
+            if (m.heat >= 100) m.overheated = true;
+            const speed = 340;
+            state.projectiles.push({
+              kind: 'plasma', team: m.team, ownerId: m.id,
+              x: m.x + Math.cos(m.angle) * (ch.radius + 7),
+              y: m.y + Math.sin(m.angle) * (ch.radius + 7),
+              vx: Math.cos(m.angle) * speed,
+              vy: Math.sin(m.angle) * speed,
+              angle: m.angle, dmg: ch.plasmaDmg, radius: 6.5, life: 1.85, targetId: null
+            });
+            m.stats.shots += 1;
+          }
+        }
+      }
+
+      // Mech-to-mech separation
+      for (let i = 0; i < state.mechs.length; i++) {
+        for (let j = i + 1; j < state.mechs.length; j++) {
+          const a = state.mechs[i], b = state.mechs[j];
+          if (!a.alive || !b.alive) continue;
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const d = Math.hypot(dx, dy);
+          const minD = a.ch.radius + b.ch.radius + 2;
+          if (d < minD && d > 0.001) {
+            const push = (minD - d) * 0.5;
+            a.x -= (dx / d) * push; a.y -= (dy / d) * push;
+            b.x += (dx / d) * push; b.y += (dy / d) * push;
+          }
+        }
+      }
+
+      // Update projectiles
+      for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const p = state.projectiles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          state.projectiles.splice(i, 1);
+          continue;
+        }
+
+        if (p.kind === 'missile') {
+          const target = state.mechs.find(m => m.id === p.targetId && m.alive) ||
+            state.mechs.find(m => m.team !== p.team && m.alive);
+          if (target) {
+            const desired = Math.atan2(target.y - p.y, target.x - p.x);
+            const diff = normAngle(desired - p.angle);
+            const maxT = p.turnRate * dt;
+            p.angle = normAngle(p.angle + Math.max(-maxT, Math.min(maxT, diff)));
+            p.vx = Math.cos(p.angle) * p.speed;
+            p.vy = Math.sin(p.angle) * p.speed;
+          }
+          p.trail.push({ x: p.x, y: p.y });
+          if (p.trail.length > 14) p.trail.shift();
+        }
+
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        // Bounds check
+        if (p.x < 6 || p.x > ARENA_W - 6 || p.y < 6 || p.y > ARENA_H - 6) {
+          spawnParticles(state, p.x, p.y, 4, '--muted-foreground', 60, 0.22);
+          state.projectiles.splice(i, 1);
+          continue;
+        }
+
+        // Obstacle hit
+        let blocked = false;
+        for (const ob of state.obstacles) {
+          if (p.x >= ob.x && p.x <= ob.x + ob.w && p.y >= ob.y && p.y <= ob.y + ob.h) {
+            blocked = true;
+            break;
+          }
+        }
+        if (blocked) {
+          spawnParticles(state, p.x, p.y, p.kind === 'mg' ? 4 : 9, '--warning', 95, 0.28);
+          state.projectiles.splice(i, 1);
+          continue;
+        }
+
+        // Mech hit
+        let hitMech = null;
+        for (const m of state.mechs) {
+          if (!m.alive || m.team === p.team) continue;
+          if (dist2D(p.x, p.y, m.x, m.y) <= m.ch.radius + p.radius) {
+            hitMech = m;
+            break;
+          }
+        }
+        if (hitMech) {
+          hitMech.hp = Math.max(0, hitMech.hp - p.dmg);
+          const owner = state.mechs.find(m => m.id === p.ownerId);
+          if (owner) {
+            owner.stats.hits += 1;
+            owner.stats.dmgDealt += p.dmg;
+          }
+          state.popups.push({
+            x: hitMech.x + (Math.random() - 0.5) * 14,
+            y: hitMech.y - hitMech.ch.radius - 6,
+            text: `-${p.dmg}`,
+            life: 0.65, maxLife: 0.65,
+            colorVar: p.team === 'player' ? '--warning' : '--error'
+          });
+          spawnParticles(state, p.x, p.y, p.kind === 'mg' ? 6 : 14, p.kind === 'plasma' ? '--chart-4' : '--warning', 120, 0.35);
+
+          if (hitMech.hp <= 0) {
+            hitMech.alive = false;
+            spawnParticles(state, hitMech.x, hitMech.y, 28, '--error', 175, 0.65);
+          }
+          state.projectiles.splice(i, 1);
+        }
+      }
+
+      // Update particles & floating damage popups
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.life -= dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= 0.94;
+        pt.vy *= 0.94;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        const pop = state.popups[i];
+        pop.life -= dt;
+        pop.y -= 24 * dt;
+        if (pop.life <= 0) state.popups.splice(i, 1);
+      }
+
+      // Win / Loss check
+      const playersAlive = state.mechs.filter(m => m.team === 'player' && m.alive).length;
+      const enemiesAlive = state.mechs.filter(m => m.team === 'enemy' && m.alive).length;
+      if (enemiesAlive === 0) state.winner = 'player';
+      else if (playersAlive === 0) state.winner = 'enemy';
+      else if (state.time >= 90) {
+        const pRatio = state.mechs.filter(m => m.team === 'player').reduce((s, m) => s + m.hp / m.maxHp, 0);
+        const eRatio = state.mechs.filter(m => m.team === 'enemy').reduce((s, m) => s + m.hp / m.maxHp, 0);
+        state.winner = pRatio >= eRatio ? 'player' : 'enemy';
+      }
+    }
+
+    // =========================================================================
+    // 6. APPLICATION STATE & DOM REFERENCES
+    // =========================================================================
+    const app = {
+      missionIdx: 0,
+      chassisId: 'balanced',
+      playerGrid: buildPresetGrid('kiter'),
+      selectedCell: { x: 1, y: 0 },
+      paletteFilter: 'all',
+      running: false,
+      speed: 1,
+      sim: null,
+      showRadar: true,
+      showVectors: true,
+      showThreat: true,
+      lastFrameTime: 0
+    };
+
+    const el = {
+      missionSelect: document.getElementById('missionSelect'),
+      chassisSelect: document.getElementById('chassisSelect'),
+      presetSelect: document.getElementById('presetSelect'),
+      missionTitle: document.getElementById('missionTitle'),
+      missionBadge: document.getElementById('missionBadge'),
+      missionDesc: document.getElementById('missionDesc'),
+      chassisSummary: document.getElementById('chassisSummary'),
+      btnPlayPause: document.getElementById('btnPlayPause'),
+      btnStep: document.getElementById('btnStep'),
+      btnReset: document.getElementById('btnReset'),
+      optRadar: document.getElementById('optRadar'),
+      optVectors: document.getElementById('optVectors'),
+      optThreat: document.getElementById('optThreat'),
+      clockReadout: document.getElementById('clockReadout'),
+      canvas: document.getElementById('arenaCanvas'),
+      resultOverlay: document.getElementById('resultOverlay'),
+      resultTitle: document.getElementById('resultTitle'),
+      resultSubtitle: document.getElementById('resultSubtitle'),
+      resultStats: document.getElementById('resultStats'),
+      btnRematch: document.getElementById('btnRematch'),
+      btnNextMission: document.getElementById('btnNextMission'),
+      btnCloseOverlay: document.getElementById('btnCloseOverlay'),
+      p1Label: document.getElementById('p1Label'),
+      p1StatusTag: document.getElementById('p1StatusTag'),
+      p1HpText: document.getElementById('p1HpText'),
+      p1HpBar: document.getElementById('p1HpBar'),
+      p1HeatText: document.getElementById('p1HeatText'),
+      p1HeatBar: document.getElementById('p1HeatBar'),
+      p1EnText: document.getElementById('p1EnText'),
+      p1EnBar: document.getElementById('p1EnBar'),
+      p1MissileText: document.getElementById('p1MissileText'),
+      p1DistText: document.getElementById('p1DistText'),
+      e1Label: document.getElementById('e1Label'),
+      e1StatusTag: document.getElementById('e1StatusTag'),
+      e1HpText: document.getElementById('e1HpText'),
+      e1HpBar: document.getElementById('e1HpBar'),
+      e1HeatText: document.getElementById('e1HeatText'),
+      e1HeatBar: document.getElementById('e1HeatBar'),
+      e1EnText: document.getElementById('e1EnText'),
+      e1EnBar: document.getElementById('e1EnBar'),
+      e1MissileText: document.getElementById('e1MissileText'),
+      e1SquadText: document.getElementById('e1SquadText'),
+      traceOutput: document.getElementById('traceOutput'),
+      traceActionSummary: document.getElementById('traceActionSummary'),
+      chipGrid: document.getElementById('chipGrid'),
+      chipCountBadge: document.getElementById('chipCountBadge'),
+      inspectorCoord: document.getElementById('inspectorCoord'),
+      inspectorTitle: document.getElementById('inspectorTitle'),
+      inspectorCategory: document.getElementById('inspectorCategory'),
+      inspectorBody: document.getElementById('inspectorBody'),
+      btnDeleteCell: document.getElementById('btnDeleteCell'),
+      chipPalette: document.getElementById('chipPalette'),
+      btnJsonModal: document.getElementById('btnJsonModal'),
+      jsonModal: document.getElementById('jsonModal'),
+      btnCloseJson: document.getElementById('btnCloseJson'),
+      jsonTextarea: document.getElementById('jsonTextarea'),
+      jsonStatus: document.getElementById('jsonStatus'),
+      btnCopyJson: document.getElementById('btnCopyJson'),
+      btnImportJson: document.getElementById('btnImportJson')
+    };
+
+    // =========================================================================
+    // 7. SIMULATION INIT & CONTROL
+    // =========================================================================
+    function cloneGrid(grid) {
+      return grid.map(row => row.map(c => c ? JSON.parse(JSON.stringify(c)) : null));
+    }
+
+    function initSimulation() {
+      const m = MISSIONS[app.missionIdx];
+      const mechs = [];
+
+      m.playerSpawns.forEach((sp, idx) => {
+        mechs.push(createMech({
+          id: `player_${idx}`,
+          name: m.playerSpawns.length > 1 ? `我方 ${idx + 1} 號機` : `我方 ${CHASSIS_DEFS[app.chassisId].short}`,
+          team: 'player',
+          chassisId: app.chassisId,
+          x: sp.x, y: sp.y, angle: sp.angle,
+          grid: app.playerGrid // Live reference so tweaks take effect cleanly!
+        }));
+      });
+
+      m.enemies.forEach((en, idx) => {
+        mechs.push(createMech({
+          id: `enemy_${idx}`,
+          name: en.name,
+          team: 'enemy',
+          chassisId: en.chassis,
+          hpScale: en.hpScale || 1,
+          x: en.x, y: en.y, angle: en.angle,
+          grid: buildEnemyGrid(en.ai)
+        }));
+      });
+
+      app.sim = {
+        mission: m,
+        obstacles: m.obstacles,
+        mechs,
+        projectiles: [],
+        particles: [],
+        popups: [],
+        time: 0,
+        tickAccum: 0,
+        tickCount: 0,
+        winner: null,
+        overlayShown: false
+      };
+
+      app.running = false;
+      el.resultOverlay.classList.add('hidden');
+      updatePlayButton();
+      updateHeaderInfo();
+      updateTelemetry();
+      renderChipGrid();
+      drawArena();
+    }
+
+    function updatePlayButton() {
+      el.btnPlayPause.textContent = app.running ? '⏸ 暫停對戰' : '▶ 開始對戰';
+      el.btnStep.disabled = app.running || (app.sim && app.sim.winner);
+    }
+
+    function updateHeaderInfo() {
+      const m = MISSIONS[app.missionIdx];
+      const ch = CHASSIS_DEFS[app.chassisId];
+      el.missionTitle.textContent = m.name;
+      el.missionBadge.textContent = m.badge;
+      el.missionDesc.textContent = m.desc;
+      el.chassisSummary.textContent = ch.summary;
+    }
+
+    function showResultModal() {
+      const s = app.sim;
+      if (!s || !s.winner) return;
+      s.overlayShown = true;
+      app.running = false;
+      updatePlayButton();
+
+      const won = s.winner === 'player';
+      el.resultTitle.textContent = won ? '作戰勝利！' : '作戰失敗';
+      el.resultTitle.style.color = won ? 'var(--success)' : 'var(--error)';
+      el.resultSubtitle.textContent = won
+        ? '你的 OKE 晶片邏輯成功壓制敵方！試著挑戰下一個關卡，或微調策略縮短交戰時間。'
+        : '我方機體被擊破。建議開啟 0.5x 慢動作或「單步運算」觀察晶片執行軌跡，找出邏輯破綻！';
+
+      const players = s.mechs.filter(m => m.team === 'player');
+      const totalShots = players.reduce((a, m) => a + m.stats.shots, 0);
+      const totalHits = players.reduce((a, m) => a + m.stats.hits, 0);
+      const totalDmg = players.reduce((a, m) => a + m.stats.dmgDealt, 0);
+      const avgHp = Math.round((players.reduce((a, m) => a + m.hp / m.maxHp, 0) / players.length) * 100);
+      const acc = totalShots > 0 ? Math.round((totalHits / totalShots) * 100) : 0;
+
+      el.resultStats.innerHTML = `
+        <div>交戰耗時：<strong class="text-[var(--foreground)]">${s.time.toFixed(1)}s</strong></div>
+        <div>剩餘裝甲：<strong class="text-[var(--foreground)]">${avgHp}%</strong></div>
+        <div>總輸出傷害：<strong class="text-[var(--foreground)]">${totalDmg}</strong></div>
+        <div>射擊命中率：<strong class="text-[var(--foreground)]">${acc}%</strong></div>
+      `;
+
+      el.btnNextMission.classList.toggle('hidden', !won || app.missionIdx >= MISSIONS.length - 1);
+      el.resultOverlay.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 8. CHIP GRID RENDERING & INTERACTION
+    // =========================================================================
+    function renderChipGrid() {
+      const playerMech = app.sim && app.sim.mechs.find(m => m.team === 'player' && m.alive)
+        || (app.sim && app.sim.mechs.find(m => m.team === 'player'));
+      const traceMap = new Map();
+      if (playerMech && playerMech.lastTrace) {
+        playerMech.lastTrace.forEach((t, idx) => {
+          traceMap.set(`${t.x},${t.y}`, { step: idx + 1, branchResult: t.branchResult });
+        });
+      }
+
+      let count = 0;
+      const frag = document.createDocumentFragment();
+
+      for (let y = 0; y < GRID_H; y++) {
+        for (let x = 0; x < GRID_W; x++) {
+          const cell = app.playerGrid[y][x];
+          const div = document.createElement('div');
+          const isSelected = app.selectedCell.x === x && app.selectedCell.y === y;
+          const traceInfo = traceMap.get(`${x},${y}`);
+
+          let cls = 'chip-cell';
+          if (cell) {
+            count++;
+            cls += ` cat-${CHIP_DEFS[cell.type].cat}`;
+          }
+          if (isSelected) cls += ' selected';
+          if (traceInfo) cls += ' exec-active';
+          div.className = cls;
+          div.dataset.x = x;
+          div.dataset.y = y;
+
+          if (cell) {
+            const def = CHIP_DEFS[cell.type];
+            const titleEl = document.createElement('div');
+            titleEl.className = 'text-xs font-bold leading-tight text-center truncate w-full px-0.5';
+            titleEl.textContent = def.short;
+            div.appendChild(titleEl);
+
+            const subEl = document.createElement('div');
+            subEl.className = 'text-xs leading-tight text-[var(--muted-foreground)] truncate w-full text-center scale-95';
+            subEl.textContent = def.paramLabel(cell.params || {});
+            div.appendChild(subEl);
+
+            // Directional arrows
+            if (def.branch) {
+              if (cell.trueDir && cell.trueDir !== 'NONE') {
+                const aT = document.createElement('span');
+                aT.className = `dir-arrow kind-true dir-${cell.trueDir}`;
+                aT.textContent = DIRS[cell.trueDir].arrow;
+                div.appendChild(aT);
+              }
+              if (cell.falseDir && cell.falseDir !== 'NONE') {
+                const aF = document.createElement('span');
+                aF.className = `dir-arrow kind-false dir-${cell.falseDir}`;
+                aF.textContent = DIRS[cell.falseDir].arrow;
+                div.appendChild(aF);
+              }
+            } else if (cell.outDir && cell.outDir !== 'NONE') {
+              const aO = document.createElement('span');
+              aO.className = `dir-arrow kind-out dir-${cell.outDir}`;
+              aO.textContent = DIRS[cell.outDir].arrow;
+              div.appendChild(aO);
+            }
+
+            if (traceInfo) {
+              const badge = document.createElement('span');
+              badge.className = 'exec-badge';
+              badge.textContent = traceInfo.step;
+              div.appendChild(badge);
+            }
+
+            // Drag existing chip to move it
+            if (!def.fixed) {
+              div.draggable = true;
+              div.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text/plain', JSON.stringify({ fromGrid: true, x, y }));
+              });
+            }
+          } else {
+            const dot = document.createElement('span');
+            dot.className = 'text-xs opacity-25 font-mono';
+            dot.textContent = '+';
+            div.appendChild(dot);
+          }
+
+          // Click to select
+          div.addEventListener('click', () => {
+            app.selectedCell = { x, y };
+            renderChipGrid();
+            renderInspector();
+            drawArena();
+          });
+
+          // Right-click to delete
+          div.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            if (x === 0 && y === 0) return;
+            app.playerGrid[y][x] = null;
+            app.selectedCell = { x, y };
+            renderChipGrid();
+            renderInspector();
+            drawArena();
+          });
+
+          // Double-click to quickly rotate primary exit
+          div.addEventListener('dblclick', () => {
+            const c = app.playerGrid[y][x];
+            if (!c) return;
+            const order = ['R', 'D', 'L', 'U', 'NONE'];
+            if (CHIP_DEFS[c.type].branch) {
+              const idx = order.indexOf(c.trueDir || 'R');
+              let next = order[(idx + 1) % order.length];
+              if (next !== 'NONE' && next === c.falseDir) next = order[(idx + 2) % order.length];
+              c.trueDir = next;
+            } else {
+              const idx = order.indexOf(c.outDir || 'R');
+              c.outDir = order[(idx + 1) % order.length];
+            }
+            renderChipGrid();
+            renderInspector();
+          });
+
+          // Drop target for palette or grid moves
+          div.addEventListener('dragover', (e) => e.preventDefault());
+          div.addEventListener('drop', (e) => {
+            e.preventDefault();
+            if (x === 0 && y === 0) return;
+            try {
+              const payload = JSON.parse(e.dataTransfer.getData('text/plain'));
+              if (payload.fromPalette && CHIP_DEFS[payload.type]) {
+                placeChipAt(x, y, payload.type);
+              } else if (payload.fromGrid) {
+                if (payload.x === x && payload.y === y) return;
+                if (payload.x === 0 && payload.y === 0) return;
+                const moved = app.playerGrid[payload.y][payload.x];
+                if (!moved) return;
+                app.playerGrid[y][x] = moved;
+                app.playerGrid[payload.y][payload.x] = null;
+                app.selectedCell = { x, y };
+                renderChipGrid();
+                renderInspector();
+                drawArena();
+              }
+            } catch (_) {}
+          });
+
+          frag.appendChild(div);
+        }
+      }
+
+      el.chipGrid.innerHTML = '';
+      el.chipGrid.appendChild(frag);
+      el.chipCountBadge.textContent = `已用晶片: ${count} / ${GRID_W * GRID_H}`;
+    }
+
+    function placeChipAt(x, y, type) {
+      if (x === 0 && y === 0) return;
+      const def = CHIP_DEFS[type];
+      const existing = app.playerGrid[y][x];
+      const newCell = {
+        type,
+        params: def.defaultParams()
+      };
+      if (def.branch) {
+        newCell.trueDir = (existing && existing.trueDir) || (x < GRID_W - 1 ? 'R' : 'D');
+        newCell.falseDir = (existing && existing.falseDir) || (y < GRID_H - 1 ? 'D' : 'L');
+        if (newCell.trueDir === newCell.falseDir) newCell.falseDir = newCell.trueDir === 'D' ? 'L' : 'D';
+      } else {
+        newCell.outDir = (existing && existing.outDir) || (x < GRID_W - 1 ? 'R' : 'NONE');
+      }
+      app.playerGrid[y][x] = newCell;
+      app.selectedCell = { x, y };
+      renderChipGrid();
+      renderInspector();
+      drawArena();
+    }
+
+    // =========================================================================
+    // 9. INSPECTOR & PARAMETER CONTROLS
+    // =========================================================================
+    function makeDirButtons(currentDir, onPick, colorKind) {
+      const wrap = document.createElement('div');
+      wrap.className = 'flex flex-wrap items-center gap-1';
+      ['U', 'R', 'D', 'L', 'NONE'].forEach(d => {
+        const b = document.createElement('button');
+        b.className = 'btn !py-1 !px-2 text-xs';
+        if (currentDir === d) {
+          if (colorKind === 'true') {
+            b.style.background = 'var(--success)';
+            b.style.color = 'var(--primary-foreground)';
+            b.style.borderColor = 'var(--success)';
+          } else if (colorKind === 'false') {
+            b.style.background = 'var(--error)';
+            b.style.color = 'var(--primary-foreground)';
+            b.style.borderColor = 'var(--error)';
+          } else {
+            b.classList.add('btn-primary');
+          }
+        }
+        b.textContent = d === 'NONE' ? '終止' : `${DIRS[d].arrow}${DIRS[d].label}`;
+        b.addEventListener('click', () => onPick(d));
+        wrap.appendChild(b);
+      });
+      return wrap;
+    }
+
+    function renderInspector() {
+      const { x, y } = app.selectedCell;
+      const cell = app.playerGrid[y][x];
+      el.inspectorCoord.textContent = `(${x}, ${y})`;
+
+      if (!cell) {
+        el.inspectorTitle.textContent = '空白格';
+        el.inspectorCategory.textContent = '可從下方晶片庫點擊放入';
+        el.btnDeleteCell.disabled = true;
+        el.inspectorBody.innerHTML = `
+          <div class="md:col-span-12 text-[var(--muted-foreground)] py-1">
+            目前選取的格子 <code>(${x}, ${y})</code> 是空的。點擊下方「晶片元件庫」中的任一晶片即可直接放入此格，並設定它的參數與輸出方向。
+          </div>
+        `;
+        return;
+      }
+
+      const def = CHIP_DEFS[cell.type];
+      el.inspectorTitle.textContent = `${def.name} (${def.en})`;
+      el.inspectorCategory.textContent = def.catLabel;
+      el.btnDeleteCell.disabled = !!def.fixed;
+
+      el.inspectorBody.innerHTML = '';
+
+      // Left column: Chinese explanation + Tip
+      const docCol = document.createElement('div');
+      docCol.className = 'md:col-span-6 space-y-1.5';
+      docCol.innerHTML = `
+        <p class="m-0 text-[var(--foreground)] leading-relaxed">${def.desc}</p>
+        <div class="p-2 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)]">
+          <strong class="text-[var(--foreground)]">實戰建議：</strong>${def.tip}
+        </div>
+      `;
+      el.inspectorBody.appendChild(docCol);
+
+      // Right column: Direction wiring + Parameters
+      const cfgCol = document.createElement('div');
+      cfgCol.className = 'md:col-span-6 space-y-2';
+
+      // Wiring controls
+      if (def.branch) {
+        const rowT = document.createElement('div');
+        rowT.className = 'flex flex-wrap items-center justify-between gap-1.5';
+        rowT.innerHTML = `<span class="font-semibold" style="color: var(--success);">成立「是」出口：</span>`;
+        rowT.appendChild(makeDirButtons(cell.trueDir, (d) => {
+          if (d !== 'NONE' && d === cell.falseDir) cell.falseDir = cell.trueDir;
+          cell.trueDir = d;
+          renderChipGrid(); renderInspector();
+        }, 'true'));
+        cfgCol.appendChild(rowT);
+
+        const rowF = document.createElement('div');
+        rowF.className = 'flex flex-wrap items-center justify-between gap-1.5';
+        rowF.innerHTML = `<span class="font-semibold" style="color: var(--error);">不成立「否」出口：</span>`;
+        rowF.appendChild(makeDirButtons(cell.falseDir, (d) => {
+          if (d !== 'NONE' && d === cell.trueDir) cell.trueDir = cell.falseDir;
+          cell.falseDir = d;
+          renderChipGrid(); renderInspector();
+        }, 'false'));
+        cfgCol.appendChild(rowF);
+      } else {
+        const rowO = document.createElement('div');
+        rowO.className = 'flex flex-wrap items-center justify-between gap-1.5';
+        rowO.innerHTML = `<span class="font-semibold text-[var(--foreground)]">下一步出口方向：</span>`;
+        rowO.appendChild(makeDirButtons(cell.outDir, (d) => {
+          cell.outDir = d;
+          renderChipGrid(); renderInspector();
+        }, 'out'));
+        cfgCol.appendChild(rowO);
+      }
+
+      // Specific chip parameters
+      const paramWrap = document.createElement('div');
+      paramWrap.className = 'flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--card-border)]';
+      const p = cell.params;
+
+      const addSelect = (label, key, options) => {
+        const lbl = document.createElement('label');
+        lbl.className = 'inline-flex items-center gap-1.5 text-[var(--muted-foreground)]';
+        lbl.innerHTML = `<span>${label}</span>`;
+        const sel = document.createElement('select');
+        sel.className = 'select-input';
+        options.forEach(([val, text]) => {
+          const o = document.createElement('option');
+          o.value = val; o.textContent = text;
+          if (String(p[key]) === String(val)) o.selected = true;
+          sel.appendChild(o);
+        });
+        sel.addEventListener('change', () => {
+          p[key] = typeof options[0][0] === 'number' ? Number(sel.value) : sel.value;
+          renderChipGrid(); drawArena();
+        });
+        lbl.appendChild(sel);
+        paramWrap.appendChild(lbl);
+      };
+
+      const addRange = (label, key, min, max, step, unit = '') => {
+        const lbl = document.createElement('label');
+        lbl.className = 'inline-flex items-center gap-1.5 text-[var(--muted-foreground)]';
+        const valSpan = document.createElement('span');
+        valSpan.className = 'font-mono text-[var(--foreground)] tabular-nums';
+        valSpan.textContent = `${p[key]}${unit}`;
+        const inp = document.createElement('input');
+        inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = p[key];
+        inp.className = 'accent-[var(--primary)] w-24';
+        inp.addEventListener('input', () => {
+          p[key] = Number(inp.value);
+          valSpan.textContent = `${p[key]}${unit}`;
+          renderChipGrid(); drawArena();
+        });
+        lbl.append(document.createTextNode(label + ' '), inp, valSpan);
+        paramWrap.appendChild(lbl);
+      };
+
+      if (cell.type === 'COUNTER') {
+        addRange('觸發次數', 'target', 2, 12, 1, '次');
+      } else if (cell.type === 'RANDOM') {
+        addRange('成立機率', 'chance', 10, 90, 10, '%');
+      } else if (cell.type === 'SCAN_ANGLE') {
+        addSelect('偵測方位', 'zone', [['front', '正前方 (±22°)'], ['left', '左側'], ['right', '右側'], ['rear', '後方']]);
+      } else if (cell.type === 'SCAN_DIST') {
+        addSelect('比較', 'op', [['lt', '小於 (<)'], ['gt', '大於 (>)']]);
+        addRange('距離', 'dist', 70, 420, 10, 'm');
+      } else if (cell.type === 'SCAN_CONE') {
+        addSelect('方向', 'dir', [['front', '前方'], ['left', '左方'], ['right', '右方'], ['rear', '後方'], ['all', '全方位']]);
+        addSelect('夾角', 'fov', [[30, '30°'], [60, '60°'], [90, '90°'], [120, '120°'], [180, '180°']]);
+        addRange('距離', 'range', 100, 450, 20, 'm');
+        const chkLbl = document.createElement('label');
+        chkLbl.className = 'inline-flex items-center gap-1 cursor-pointer text-[var(--muted-foreground)]';
+        const chk = document.createElement('input');
+        chk.type = 'checkbox'; chk.checked = !!p.requireLOS; chk.className = 'accent-[var(--primary)]';
+        chk.addEventListener('change', () => { p.requireLOS = chk.checked; renderChipGrid(); drawArena(); });
+        chkLbl.append(chk, document.createTextNode('需無掩體遮擋'));
+        paramWrap.appendChild(chkLbl);
+      } else if (cell.type === 'SCAN_WALL') {
+        addSelect('偵測面', 'dir', [['front', '前方'], ['left', '左側'], ['right', '右側'], ['rear', '後方']]);
+        addRange('距離', 'range', 40, 140, 4, 'm');
+      } else if (cell.type === 'SCAN_THREAT') {
+        addRange('預警半徑', 'range', 60, 220, 10, 'm');
+      } else if (cell.type === 'SELF_STAT') {
+        addSelect('狀態項', 'stat', [['heat', '熱量 Heat%'], ['hp', '裝甲 HP%'], ['en', '能源 EN%'], ['missiles', '飛彈餘彈']]);
+        addSelect('條件', 'op', [['gt', '大於 (>)'], ['lt', '小於 (<)']]);
+        addRange('數值', 'val', 0, 95, 5, '');
+      } else if (cell.type === 'MOVE_FWD') {
+        addSelect('方向', 'dir', [['fwd', '直線前進'], ['back', '倒退拉距']]);
+      } else if (cell.type === 'MOVE_STRAFE') {
+        addSelect('方向', 'side', [['left', '向左橫移'], ['right', '向右橫移']]);
+      } else if (cell.type === 'TURN') {
+        addSelect('轉向模式', 'mode', [['aim', '自動瞄準敵人'], ['left', '固定左轉'], ['right', '固定右轉'], ['away', '背離敵人']]);
+      } else if (cell.type === 'BOOST') {
+        addSelect('衝刺方向', 'dir', [['right', '向右閃衝'], ['left', '向左閃衝'], ['fwd', '向前突進'], ['back', '向後急撤']]);
+      }
+
+      if (paramWrap.children.length > 0) cfgCol.appendChild(paramWrap);
+      el.inspectorBody.appendChild(cfgCol);
+    }
+
+    // =========================================================================
+    // 10. PALETTE RENDERING
+    // =========================================================================
+    function renderPalette() {
+      el.chipPalette.innerHTML = '';
+      const entries = Object.entries(CHIP_DEFS).filter(([type, def]) => {
+        if (def.fixed) return false;
+        if (app.paletteFilter !== 'all' && def.cat !== app.paletteFilter) return false;
+        return true;
+      });
+
+      const dotColors = {
+        sensor: 'var(--chart-1)',
+        move: 'var(--success)',
+        weapon: 'var(--error)',
+        control: 'var(--chart-5)'
+      };
+
+      entries.forEach(([type, def]) => {
+        const btn = document.createElement('button');
+        btn.className = 'palette-chip';
+        btn.draggable = true;
+        btn.innerHTML = `
+          <div class="flex items-center gap-1.5 w-full">
+            <span class="inline-block w-2 h-2 rounded-full shrink-0" style="background: ${dotColors[def.cat]};"></span>
+            <span class="text-xs font-bold truncate">${def.name}</span>
+          </div>
+          <span class="text-xs text-[var(--muted-foreground)] truncate w-full mt-0.5">${def.branch ? '雙向判斷 (是/否)' : def.catLabel}</span>
+        `;
+        btn.addEventListener('click', () => {
+          const { x, y } = app.selectedCell;
+          if (x === 0 && y === 0) {
+            // Find first empty cell on row 0 or anywhere
+            for (let gy = 0; gy < GRID_H; gy++) {
+              for (let gx = 0; gx < GRID_W; gx++) {
+                if (!app.playerGrid[gy][gx]) {
+                  placeChipAt(gx, gy, type);
+                  return;
+                }
+              }
+            }
+          } else {
+            placeChipAt(x, y, type);
+          }
+        });
+        btn.addEventListener('dragstart', (e) => {
+          e.dataTransfer.setData('text/plain', JSON.stringify({ fromPalette: true, type }));
+        });
+        el.chipPalette.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 11. TELEMETRY & LIVE TRACE UPDATE
+    // =========================================================================
+    function updateTelemetry() {
+      const s = app.sim;
+      if (!s) return;
+      el.clockReadout.textContent = `時間 ${s.time.toFixed(1).padStart(4, '0')}s · Tick #${s.tickCount}`;
+
+      const players = s.mechs.filter(m => m.team === 'player');
+      const enemies = s.mechs.filter(m => m.team === 'enemy');
+      const p1 = players.find(m => m.alive) || players[0];
+      const e1 = enemies.find(m => m.alive) || enemies[0];
+
+      if (p1) {
+        const hpPct = Math.round((p1.hp / p1.maxHp) * 100);
+        const heatPct = Math.round(p1.heat);
+        const enPct = Math.round((p1.en / p1.ch.enMax) * 100);
+        el.p1Label.textContent = p1.name;
+        el.p1StatusTag.textContent = !p1.alive ? '已擊破' : p1.overheated ? '過熱散熱中!' : (p1.dashTimer > 0 ? '推進衝刺' : '作戰中');
+        el.p1StatusTag.style.color = p1.overheated || !p1.alive ? 'var(--error)' : 'var(--muted-foreground)';
+        el.p1HpText.textContent = `${Math.round(p1.hp)} / ${p1.maxHp} (${hpPct}%)`;
+        el.p1HpBar.style.width = `${hpPct}%`;
+        el.p1HeatText.textContent = `${heatPct}%`;
+        el.p1HeatBar.style.width = `${heatPct}%`;
+        el.p1HeatBar.style.background = heatPct > 80 ? 'var(--error)' : 'var(--warning)';
+        el.p1EnText.textContent = `${enPct}%`;
+        el.p1EnBar.style.width = `${enPct}%`;
+        el.p1MissileText.textContent = `飛彈: ${p1.missiles}`;
+
+        const nearest = findNearestEnemy(p1, s.mechs);
+        el.p1DistText.textContent = nearest.enemy ? `敵距: ${Math.round(nearest.dist)}m` : '敵距: --';
+
+        // Update live execution trace
+        if (p1.lastTrace && p1.lastTrace.length > 0) {
+          const parts = p1.lastTrace.map((t, i) => {
+            const res = t.branchResult === true ? '=<span style="color:var(--success);font-weight:700">是</span>'
+              : t.branchResult === false ? '=<span style="color:var(--error);font-weight:700">否</span>' : '';
+            return `<span class="opacity-60">${i + 1}.</span>${t.desc}${res}`;
+          });
+          el.traceOutput.innerHTML = parts.join(' <span class="opacity-50">→</span> ');
+
+          const acts = [];
+          if (p1.intent.boostDir) acts.push('衝刺');
+          if (p1.intent.moveFwd > 0) acts.push('前進');
+          if (p1.intent.moveFwd < 0) acts.push('後退');
+          if (p1.intent.strafe < 0) acts.push('左移');
+          if (p1.intent.strafe > 0) acts.push('右移');
+          if (p1.intent.turnMode === 'aim') acts.push('瞄準');
+          if (p1.intent.fireMG) acts.push('機槍');
+          if (p1.intent.fireMissile) acts.push('飛彈');
+          if (p1.intent.firePlasma) acts.push('電漿');
+          el.traceActionSummary.textContent = acts.length ? `輸出指令：${acts.join(' + ')}` : '輸出指令：待機';
+        }
+      }
+
+      if (e1) {
+        const hpPct = Math.round((e1.hp / e1.maxHp) * 100);
+        const heatPct = Math.round(e1.heat);
+        const enPct = Math.round((e1.en / e1.ch.enMax) * 100);
+        const aliveCount = enemies.filter(m => m.alive).length;
+        el.e1Label.textContent = e1.name;
+        el.e1StatusTag.textContent = !e1.alive ? '已擊破' : e1.overheated ? '過熱!' : '敵方目標';
+        el.e1HpText.textContent = `${Math.round(e1.hp)} / ${e1.maxHp} (${hpPct}%)`;
+        el.e1HpBar.style.width = `${hpPct}%`;
+        el.e1HeatText.textContent = `${heatPct}%`;
+        el.e1HeatBar.style.width = `${heatPct}%`;
+        el.e1EnText.textContent = `${enPct}%`;
+        el.e1EnBar.style.width = `${enPct}%`;
+        el.e1MissileText.textContent = `飛彈: ${e1.missiles}`;
+        el.e1SquadText.textContent = `敵存活: ${aliveCount}/${enemies.length}`;
+      }
+    }
+
+    // =========================================================================
+    // 12. 2D TACTICAL ARENA CANVAS RENDERER (Theme-Aware & Crisp DPR)
+    // =========================================================================
+    function getThemeColors() {
+      const cs = getComputedStyle(document.documentElement);
+      const get = (name, fb) => (cs.getPropertyValue(name) || '').trim() || fb;
+      const isLight = document.documentElement.classList.contains('light');
+      return {
+        isLight,
+        bg: get('--content', isLight ? '#f4f6f9' : '#11161d'),
+        gridLine: isLight ? 'rgba(15, 23, 42, 0.07)' : 'rgba(226, 232, 240, 0.07)',
+        gridMajor: isLight ? 'rgba(15, 23, 42, 0.13)' : 'rgba(226, 232, 240, 0.14)',
+        obstacleFill: get('--card', isLight ? '#e2e8f0' : '#1e2733'),
+        obstacleStroke: get('--border', isLight ? '#94a3b8' : '#3b4a5e'),
+        fg: get('--foreground', isLight ? '#0f172a' : '#f1f5f9'),
+        muted: get('--muted-foreground', isLight ? '#64748b' : '#94a3b8'),
+        player: get('--chart-1', '#3b82f6'),
+        enemy: get('--error', '#ef4444'),
+        success: get('--success', '#22c55e'),
+        warning: get('--warning', '#f59e0b'),
+        plasma: get('--chart-4', '#06b6d4'),
+        primary: get('--primary', '#3b82f6')
+      };
+    }
+
+    function drawMechSprite(ctx, m, colors) {
+      const mainColor = m.team === 'player' ? colors.player : colors.enemy;
+      const r = m.ch.radius;
+
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      ctx.rotate(m.angle);
+
+      // Subtle shadow
+      ctx.fillStyle = colors.isLight ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0.38)';
+      ctx.beginPath();
+      ctx.arc(2, 3, r + 1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Chassis silhouette based on weight class
+      ctx.fillStyle = mainColor;
+      ctx.strokeStyle = colors.fg;
+      ctx.lineWidth = 1.6;
+
+      if (m.chassisId === 'light') {
+        // Sleek swept-wing striker
+        ctx.beginPath();
+        ctx.moveTo(r + 3, 0);
+        ctx.lineTo(-r * 0.7, -r * 0.95);
+        ctx.lineTo(-r * 0.35, 0);
+        ctx.lineTo(-r * 0.7, r * 0.95);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (m.chassisId === 'heavy') {
+        // Heavy armored octagon / quad-hull
+        ctx.beginPath();
+        ctx.moveTo(r * 0.9, -r * 0.55);
+        ctx.lineTo(r * 0.9, r * 0.55);
+        ctx.lineTo(r * 0.35, r);
+        ctx.lineTo(-r * 0.85, r * 0.9);
+        ctx.lineTo(-r, r * 0.4);
+        ctx.lineTo(-r, -r * 0.4);
+        ctx.lineTo(-r * 0.85, -r * 0.9);
+        ctx.lineTo(r * 0.35, -r);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Balanced hexagonal bipedal mech
+        ctx.beginPath();
+        ctx.moveTo(r + 1, -r * 0.35);
+        ctx.lineTo(r + 1, r * 0.35);
+        ctx.lineTo(0, r * 0.95);
+        ctx.lineTo(-r * 0.85, r * 0.65);
+        ctx.lineTo(-r * 0.85, -r * 0.65);
+        ctx.lineTo(0, -r * 0.95);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Gun barrel + visor
+      ctx.fillStyle = colors.fg;
+      ctx.fillRect(r * 0.3, -2.5, r * 0.85, 5);
+      ctx.fillStyle = m.overheated ? colors.warning : colors.bg;
+      ctx.beginPath();
+      ctx.arc(r * 0.15, 0, r * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+
+      // Overhead mini HP & Heat bars
+      const bw = 38;
+      const bx = m.x - bw / 2;
+      const by = m.y - r - 14;
+      ctx.fillStyle = colors.isLight ? 'rgba(15,23,42,0.18)' : 'rgba(0,0,0,0.55)';
+      ctx.fillRect(bx, by, bw, 5);
+      const hpRatio = Math.max(0, m.hp / m.maxHp);
+      ctx.fillStyle = m.team === 'player' ? colors.success : colors.enemy;
+      ctx.fillRect(bx, by, bw * hpRatio, 5);
+
+      // Heat thin underline
+      ctx.fillStyle = m.overheated ? colors.error : colors.warning;
+      ctx.fillRect(bx, by + 6, bw * Math.min(1, m.heat / 100), 2.5);
+
+      // Name label (min 12px)
+      ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
+      ctx.fillStyle = colors.fg;
+      ctx.textAlign = 'center';
+      ctx.fillText(m.name, m.x, by - 4);
+    }
+
+    function drawArena() {
+      const s = app.sim;
+      if (!s) return;
+      const canvas = el.canvas;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const displayW = Math.max(320, Math.floor(rect.width || ARENA_W));
+      const displayH = Math.round((displayW * ARENA_H) / ARENA_W);
+
+      if (canvas.width !== Math.round(displayW * dpr) || canvas.height !== Math.round(displayH * dpr)) {
+        canvas.width = Math.round(displayW * dpr);
+        canvas.height = Math.round(displayH * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale((displayW * dpr) / ARENA_W, (displayH * dpr) / ARENA_H);
+
+      const colors = getThemeColors();
+
+      // Arena floor
+      ctx.fillStyle = colors.bg;
+      ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+
+      // Tactical measurement grid (every 40m, major every 120m)
+      ctx.lineWidth = 1;
+      for (let x = 40; x < ARENA_W; x += 40) {
+        ctx.strokeStyle = x % 120 === 0 ? colors.gridMajor : colors.gridLine;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ARENA_H); ctx.stroke();
+      }
+      for (let y = 40; y < ARENA_H; y += 40) {
+        ctx.strokeStyle = y % 120 === 0 ? colors.gridMajor : colors.gridLine;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ARENA_W, y); ctx.stroke();
+      }
+
+      // Arena outer frame
+      ctx.strokeStyle = colors.obstacleStroke;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(4, 4, ARENA_W - 8, ARENA_H - 8);
+
+      // Obstacles (tactical cover blocks)
+      for (const ob of s.obstacles) {
+        ctx.fillStyle = colors.obstacleFill;
+        ctx.strokeStyle = colors.obstacleStroke;
+        ctx.lineWidth = 2;
+        ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+        ctx.strokeRect(ob.x, ob.y, ob.w, ob.h);
+        // Subtle diagonal hatch inside cover
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(ob.x, ob.y, ob.w, ob.h);
+        ctx.clip();
+        ctx.strokeStyle = colors.gridMajor;
+        ctx.lineWidth = 1;
+        for (let k = -ob.h; k < ob.w + ob.h; k += 12) {
+          ctx.beginPath();
+          ctx.moveTo(ob.x + k, ob.y);
+          ctx.lineTo(ob.x + k - ob.h, ob.y + ob.h);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Draw sensor overlays for player mechs (both active sensors AND currently selected sensor chip preview!)
+      const primaryPlayer = s.mechs.find(m => m.team === 'player' && m.alive);
+      if (primaryPlayer && app.showRadar) {
+        const selCell = app.playerGrid[app.selectedCell.y][app.selectedCell.x];
+        const drawCone = (dir, fov, range, isHit, isPreview) => {
+          const offsetMap = { front: 0, right: Math.PI / 2, rear: Math.PI, left: -Math.PI / 2, all: 0 };
+          const base = primaryPlayer.angle + (offsetMap[dir] || 0);
+          const half = dir === 'all' ? Math.PI : ((fov * Math.PI) / 180) / 2;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(primaryPlayer.x, primaryPlayer.y);
+          ctx.arc(primaryPlayer.x, primaryPlayer.y, range, base - half, base + half);
+          ctx.closePath();
+          ctx.fillStyle = isHit
+            ? 'rgba(34, 197, 94, 0.14)'
+            : isPreview ? 'rgba(59, 130, 246, 0.12)' : 'rgba(59, 130, 246, 0.08)';
+          ctx.fill();
+          ctx.strokeStyle = isHit ? colors.success : colors.player;
+          ctx.globalAlpha = isPreview ? 0.75 : 0.45;
+          ctx.setLineDash(isPreview ? [5, 4] : []);
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        // Selected chip preview in editor!
+        if (selCell) {
+          const p = selCell.params || {};
+          if (selCell.type === 'SCAN_CONE') {
+            drawCone(p.dir, p.fov, p.range, false, true);
+          } else if (selCell.type === 'SCAN_DIST') {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(primaryPlayer.x, primaryPlayer.y, p.dist, 0, Math.PI * 2);
+            ctx.strokeStyle = colors.player;
+            ctx.globalAlpha = 0.55;
+            ctx.setLineDash([6, 4]);
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+            ctx.restore();
+          } else if (selCell.type === 'SCAN_WALL') {
+            const offsetMap = { front: 0, right: Math.PI / 2, rear: Math.PI, left: -Math.PI / 2 };
+            const ang = primaryPlayer.angle + (offsetMap[p.dir] || 0);
+            ctx.save();
+            ctx.strokeStyle = colors.warning;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 3]);
+            for (const dA of [-0.35, 0, 0.35]) {
+              const r = dA === 0 ? p.range : p.range * 0.88;
+              ctx.beginPath();
+              ctx.moveTo(primaryPlayer.x, primaryPlayer.y);
+              ctx.lineTo(primaryPlayer.x + Math.cos(ang + dA) * r, primaryPlayer.y + Math.sin(ang + dA) * r);
+              ctx.stroke();
+            }
+            ctx.restore();
+          } else if (selCell.type === 'SCAN_THREAT' && app.showThreat) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(primaryPlayer.x, primaryPlayer.y, p.range, 0, Math.PI * 2);
+            ctx.strokeStyle = colors.warning;
+            ctx.globalAlpha = 0.65;
+            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // Active sensors from latest tick
+        for (const sens of primaryPlayer.lastActiveSensors || []) {
+          if (sens.kind === 'cone') {
+            drawCone(sens.dir, sens.fov, sens.range, sens.hit, false);
+          } else if (sens.kind === 'wall') {
+            ctx.save();
+            ctx.strokeStyle = sens.hit ? colors.error : colors.muted;
+            ctx.globalAlpha = sens.hit ? 0.85 : 0.35;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(primaryPlayer.x, primaryPlayer.y);
+            ctx.lineTo(primaryPlayer.x + Math.cos(sens.angle) * sens.range, primaryPlayer.y + Math.sin(sens.angle) * sens.range);
+            ctx.stroke();
+            ctx.restore();
+          } else if (sens.kind === 'threat' && app.showThreat) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(primaryPlayer.x, primaryPlayer.y, sens.range, 0, Math.PI * 2);
+            ctx.strokeStyle = sens.hit ? colors.error : colors.warning;
+            ctx.globalAlpha = sens.hit ? 0.75 : 0.25;
+            ctx.lineWidth = sens.hit ? 2 : 1;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      // Aim lines & distance readouts
+      if (app.showVectors) {
+        for (const m of s.mechs) {
+          if (!m.alive) continue;
+          ctx.save();
+          ctx.strokeStyle = m.team === 'player' ? colors.player : colors.enemy;
+          ctx.globalAlpha = 0.32;
+          ctx.setLineDash([5, 5]);
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(m.x, m.y);
+          ctx.lineTo(m.x + Math.cos(m.angle) * 145, m.y + Math.sin(m.angle) * 145);
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (primaryPlayer) {
+          const nearest = findNearestEnemy(primaryPlayer, s.mechs);
+          if (nearest.enemy) {
+            ctx.save();
+            ctx.strokeStyle = colors.muted;
+            ctx.globalAlpha = 0.28;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(primaryPlayer.x, primaryPlayer.y);
+            ctx.lineTo(nearest.enemy.x, nearest.enemy.y);
+            ctx.stroke();
+            const mx = (primaryPlayer.x + nearest.enemy.x) / 2;
+            const my = (primaryPlayer.y + nearest.enemy.y) / 2;
+            ctx.globalAlpha = 0.85;
+            ctx.font = '600 12px ui-monospace, monospace';
+            ctx.fillStyle = colors.muted;
+            ctx.textAlign = 'center';
+            ctx.fillText(`${Math.round(nearest.dist)}m`, mx, my - 5);
+            ctx.restore();
+          }
+        }
+      }
+
+      // Projectiles
+      for (const p of s.projectiles) {
+        if (p.kind === 'missile') {
+          if (p.trail && p.trail.length > 1) {
+            ctx.save();
+            ctx.strokeStyle = p.team === 'player' ? colors.warning : colors.error;
+            ctx.globalAlpha = 0.45;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(p.trail[0].x, p.trail[0].y);
+            for (let k = 1; k < p.trail.length; k++) ctx.lineTo(p.trail[k].x, p.trail[k].y);
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.fillStyle = colors.warning;
+          ctx.beginPath();
+          ctx.moveTo(7, 0); ctx.lineTo(-5, -3.5); ctx.lineTo(-5, 3.5); ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else if (p.kind === 'plasma') {
+          ctx.save();
+          ctx.fillStyle = colors.plasma;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = colors.fg;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.save();
+          ctx.strokeStyle = p.team === 'player' ? colors.player : colors.warning;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - Math.cos(p.angle) * 11, p.y - Math.sin(p.angle) * 11);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Mechs (alive first, destroyed wrecks faint)
+      for (const m of s.mechs) {
+        if (!m.alive) {
+          ctx.save();
+          ctx.globalAlpha = 0.25;
+          ctx.strokeStyle = colors.muted;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(m.x - 10, m.y - 10); ctx.lineTo(m.x + 10, m.y + 10);
+          ctx.moveTo(m.x + 10, m.y - 10); ctx.lineTo(m.x - 10, m.y + 10);
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          drawMechSprite(ctx, m, colors);
+        }
+      }
+
+      // Particles
+      const cs = getComputedStyle(document.documentElement);
+      for (const pt of s.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = (cs.getPropertyValue(pt.colorVar) || '').trim() || colors.warning;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Floating damage popups (min 12px)
+      ctx.font = '700 12px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      for (const pop of s.popups) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+        ctx.fillStyle = (cs.getPropertyValue(pop.colorVar) || '').trim() || colors.warning;
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 13. MAIN ANIMATION LOOP & EVENTS
+    // =========================================================================
+    let lastGridTickRendered = -1;
+
+    function loop(ts) {
+      if (!app.lastFrameTime) app.lastFrameTime = ts;
+      const rawDt = Math.min(0.05, (ts - app.lastFrameTime) / 1000);
+      app.lastFrameTime = ts;
+
+      if (app.running && app.sim && !app.sim.winner) {
+        const scaledDt = rawDt * app.speed;
+        const subSteps = Math.max(1, Math.ceil(scaledDt / 0.016));
+        const subDt = scaledDt / subSteps;
+        for (let i = 0; i < subSteps; i++) {
+          stepPhysics(app.sim, subDt);
+          if (app.sim.winner) break;
+        }
+        updateTelemetry();
+        if (app.sim.tickCount !== lastGridTickRendered) {
+          lastGridTickRendered = app.sim.tickCount;
+          renderChipGrid();
+        }
+        drawArena();
+        if (app.sim.winner && !app.sim.overlayShown) {
+          showResultModal();
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    function wireEvents() {
+      // Populate mission & chassis selectors
+      MISSIONS.forEach((m, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = `${m.name} (${m.badge})`;
+        el.missionSelect.appendChild(opt);
+      });
+      Object.values(CHASSIS_DEFS).forEach(ch => {
+        const opt = document.createElement('option');
+        opt.value = ch.id;
+        opt.textContent = ch.name;
+        if (ch.id === app.chassisId) opt.selected = true;
+        el.chassisSelect.appendChild(opt);
+      });
+
+      el.missionSelect.addEventListener('change', () => {
+        app.missionIdx = Number(el.missionSelect.value);
+        lastGridTickRendered = -1;
+        initSimulation();
+      });
+
+      el.chassisSelect.addEventListener('change', () => {
+        app.chassisId = el.chassisSelect.value;
+        lastGridTickRendered = -1;
+        initSimulation();
+      });
+
+      el.presetSelect.addEventListener('change', () => {
+        const key = el.presetSelect.value;
+        if (!key) return;
+        app.playerGrid = buildPresetGrid(key);
+        app.selectedCell = { x: 1, y: 0 };
+        el.presetSelect.value = '';
+        lastGridTickRendered = -1;
+        initSimulation();
+        renderInspector();
+      });
+
+      el.btnPlayPause.addEventListener('click', () => {
+        if (!app.sim) return;
+        if (app.sim.winner) {
+          initSimulation();
+          app.running = true;
+        } else {
+          app.running = !app.running;
+        }
+        updatePlayButton();
+      });
+
+      el.btnStep.addEventListener('click', () => {
+        if (!app.sim || app.running || app.sim.winner) return;
+        // Advance exactly 1 AI tick (0.1s in 5 clean physics sub-steps)
+        const startTick = app.sim.tickCount;
+        for (let i = 0; i < 6; i++) {
+          stepPhysics(app.sim, TICK_DT / 5);
+          if (app.sim.tickCount > startTick || app.sim.winner) break;
+        }
+        updateTelemetry();
+        renderChipGrid();
+        drawArena();
+        if (app.sim.winner && !app.sim.overlayShown) showResultModal();
+      });
+
+      el.btnReset.addEventListener('click', () => {
+        lastGridTickRendered = -1;
+        initSimulation();
+      });
+
+      document.querySelectorAll('.speed-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          app.speed = Number(btn.dataset.speed);
+          document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('btn-active'));
+          btn.classList.add('btn-active');
+        });
+      });
+
+      el.optRadar.addEventListener('change', () => { app.showRadar = el.optRadar.checked; drawArena(); });
+      el.optVectors.addEventListener('change', () => { app.showVectors = el.optVectors.checked; drawArena(); });
+      el.optThreat.addEventListener('change', () => { app.showThreat = el.optThreat.checked; drawArena(); });
+
+      el.btnRematch.addEventListener('click', () => {
+        initSimulation();
+        app.running = true;
+        updatePlayButton();
+      });
+      el.btnNextMission.addEventListener('click', () => {
+        if (app.missionIdx < MISSIONS.length - 1) {
+          app.missionIdx += 1;
+          el.missionSelect.value = app.missionIdx;
+          initSimulation();
+        }
+      });
+      el.btnCloseOverlay.addEventListener('click', () => {
+        el.resultOverlay.classList.add('hidden');
+      });
+
+      el.btnDeleteCell.addEventListener('click', () => {
+        const { x, y } = app.selectedCell;
+        if (x === 0 && y === 0) return;
+        app.playerGrid[y][x] = null;
+        renderChipGrid();
+        renderInspector();
+        drawArena();
+      });
+
+      document.querySelectorAll('.palette-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          app.paletteFilter = tab.dataset.cat;
+          document.querySelectorAll('.palette-tab').forEach(t => t.classList.remove('btn-active'));
+          tab.classList.add('btn-active');
+          renderPalette();
+        });
+      });
+
+      // JSON Export/Import modal
+      el.btnJsonModal.addEventListener('click', () => {
+        el.jsonTextarea.value = JSON.stringify({
+          format: 'carnage-heart-proto-v1',
+          chassis: app.chassisId,
+          grid: app.playerGrid
+        }, null, 2);
+        el.jsonStatus.textContent = '';
+        el.jsonModal.classList.remove('hidden');
+      });
+      el.btnCloseJson.addEventListener('click', () => el.jsonModal.classList.add('hidden'));
+      el.btnCopyJson.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(el.jsonTextarea.value);
+          el.jsonStatus.textContent = '已複製到剪貼簿！';
+        } catch (_) {
+          el.jsonTextarea.select();
+          el.jsonStatus.textContent = '請按 Ctrl+C 複製選取內容。';
+        }
+      });
+      el.btnImportJson.addEventListener('click', () => {
+        try {
+          const parsed = JSON.parse(el.jsonTextarea.value);
+          const g = parsed.grid || parsed;
+          if (!Array.isArray(g) || g.length !== GRID_H || !Array.isArray(g[0]) || g[0].length !== GRID_W) {
+            throw new Error('晶片盤尺寸必須為 10×8');
+          }
+          // Ensure START exists at (0,0)
+          if (!g[0][0] || g[0][0].type !== 'START') {
+            g[0][0] = { type: 'START', outDir: 'R', params: {} };
+          }
+          app.playerGrid = g;
+          if (parsed.chassis && CHASSIS_DEFS[parsed.chassis]) {
+            app.chassisId = parsed.chassis;
+            el.chassisSelect.value = parsed.chassis;
+          }
+          initSimulation();
+          renderInspector();
+          el.jsonModal.classList.add('hidden');
+        } catch (err) {
+          el.jsonStatus.textContent = `匯入失敗：${err.message}`;
+        }
+      });
+
+      // Keyboard shortcuts (Space = play/pause, Delete/Backspace = delete selected chip)
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          el.btnPlayPause.click();
+        } else if (e.key === 'Delete' || e.key === 'Backspace') {
+          const { x, y } = app.selectedCell;
+          if (!(x === 0 && y === 0) && app.playerGrid[y][x]) {
+            app.playerGrid[y][x] = null;
+            renderChipGrid();
+            renderInspector();
+            drawArena();
+          }
+        }
+      });
+
+      // Theme change & resize listeners
+      window.addEventListener('themechange', () => drawArena());
+      window.addEventListener('resize', () => drawArena());
+    }
+
+    // Boot
+    wireEvents();
+    renderPalette();
+    initSimulation();
+    renderInspector();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
