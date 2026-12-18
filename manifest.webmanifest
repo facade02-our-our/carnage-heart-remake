@@ -1,0 +1,28 @@
+{
+  "name": "Carnage Heart 繁體中文復刻版 V4.1",
+  "short_name": "Carnage Heart",
+  "description": "《Carnage Heart》V4.1 手機橫屏 PWA — 4槽模組化IC、木星大戰略與 WebGL 3D 戰場",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#0d1219",
+  "theme_color": "#0d1219",
+  "categories": ["games", "strategy"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
