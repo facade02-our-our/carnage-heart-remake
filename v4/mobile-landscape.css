@@ -1,0 +1,379 @@
+/* =========================================================================
+   V4.1 Mobile Landscape & PWA Responsive Layer
+   Preserves desktop experience while crafting a crisp landscape tactical
+   cockpit on phones (iPhone / Android landscape: ~640x360 to 960x460).
+   ========================================================================= */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+body {
+  padding:
+    max(10px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  overscroll-behavior-y: contain;
+}
+
+/* Prevent accidental zoom/callout/text-selection on interactive game surfaces */
+.ch-btn,
+.ch-cell,
+.ch-palette-chip,
+.ch-list-item,
+.ch-map-node {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+.ch-canvas {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.ch-garage-preview-canvas {
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* Chip grid tap-to-move visual highlight & touch action toolbar */
+.ch-cell.is-move-src {
+  border: 2px dashed var(--warning, #f59e0b) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning, #f59e0b) 35%, transparent);
+  animation: chMovePulse 0.9s ease-in-out infinite alternate;
+  z-index: 14;
+}
+
+@keyframes chMovePulse {
+  from { transform: scale(0.98); }
+  to { transform: scale(1.03); }
+}
+
+.ch-touch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--primary, #38bdf8) 7%, var(--content, #0f1620));
+  border: 1px solid color-mix(in srgb, var(--primary, #38bdf8) 32%, var(--border, #263244));
+}
+
+.ch-lab-view-bar {
+  display: inline-flex;
+  gap: 4px;
+}
+
+/* Lab view focus modes (side-by-side / full-arena / full-editor) */
+.ch-main-grid.is-focus-arena {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.ch-main-grid.is-focus-arena #editorMount {
+  display: none !important;
+}
+.ch-main-grid.is-focus-editor {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.ch-main-grid.is-focus-editor #arenaMount {
+  display: none !important;
+}
+
+/* Portrait Rotate-Device Prompt Overlay (shown only on mobile portrait unless dismissed) */
+.ch-rotate-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  padding: 24px;
+  background: color-mix(in srgb, var(--background, #0d1219) 94%, #000);
+  backdrop-filter: blur(8px);
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.ch-rotate-card {
+  max-width: 340px;
+  width: 100%;
+  padding: 24px 20px;
+  border-radius: 14px;
+  background: var(--card, #151c27);
+  border: 1px solid color-mix(in srgb, var(--primary, #38bdf8) 45%, var(--border, #293548));
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+}
+
+.ch-rotate-phone {
+  width: 44px;
+  height: 74px;
+  border: 3px solid var(--primary, #38bdf8);
+  border-radius: 9px;
+  position: relative;
+  animation: chPhoneTilt 2.1s ease-in-out infinite;
+}
+
+.ch-rotate-phone::after {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--primary, #38bdf8);
+}
+
+@keyframes chPhoneTilt {
+  0%, 15% { transform: rotate(0deg); }
+  45%, 75% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@media (orientation: portrait) and (max-width: 720px) and (pointer: coarse) {
+  body:not(.ch-portrait-ok) .ch-rotate-overlay {
+    display: flex;
+  }
+}
+
+/* Hide fullscreen button if browser does not support fullscreen API (e.g. iOS Safari) */
+body.ch-no-fs #btnFullscreen {
+  display: none !important;
+}
+
+/* Prevent long <select> options from overflowing grid tracks on mobile landscape */
+.ch-garage-grid > *,
+.ch-campaign-grid > *,
+.ch-insp-grid > *,
+.ch-main-grid > * {
+  min-width: 0;
+}
+
+.ch-stack-xs .ch-select,
+.ch-insp-grid .ch-select,
+.ch-garage-grid .ch-select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100% !important;
+  text-overflow: ellipsis;
+}
+
+/* =========================================================================
+   Landscape Phone & Compact Tablet Cockpit Layout
+   Applies whenever viewport is landscape & compact (height <= 580px or
+   width <= 1179px in landscape), turning stacked screens into side-by-side!
+   ========================================================================= */
+@media (orientation: landscape) and (min-width: 600px) and (max-width: 1179px) {
+  .ch-campaign-grid {
+    grid-template-columns: minmax(0, 1.32fr) minmax(240px, 0.88fr);
+    gap: 8px;
+  }
+
+  .ch-garage-grid {
+    grid-template-columns: minmax(185px, 0.34fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .ch-main-grid {
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+    gap: 8px;
+  }
+
+  /* Allow star map SVG to scale cleanly to fit the left pane without horizontal scroll */
+  .ch-star-svg {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 580px) {
+  body {
+    padding:
+      max(4px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+
+  .ch-shell {
+    gap: 6px;
+  }
+
+  .ch-card {
+    padding: 7px 9px;
+    border-radius: 8px;
+  }
+
+  .ch-stack {
+    gap: 6px;
+  }
+
+  .ch-stack-sm {
+    gap: 5px;
+  }
+
+  /* Slim single-row tactical header bar */
+  .ch-header {
+    padding: 5px 8px !important;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ch-header::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ch-header-sub,
+  .ch-header-badge-long {
+    display: none !important;
+  }
+
+  .ch-header .ch-h1 {
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+
+  .ch-header .ch-tabs {
+    flex-wrap: nowrap;
+  }
+
+  .ch-btn {
+    padding: 5px 8px;
+    font-size: 11.5px;
+    min-height: 30px;
+  }
+
+  .ch-btn-sm {
+    padding: 3px 7px;
+    font-size: 11px;
+    min-height: 27px;
+  }
+
+  .ch-select {
+    padding: 4px 6px;
+    font-size: 11.5px;
+    min-height: 29px;
+    max-width: 170px;
+  }
+
+  .ch-h2 {
+    font-size: 13px;
+  }
+
+  .ch-xs {
+    font-size: 11px;
+  }
+
+  /* Keep 3D battle canvas fitting comfortably inside phone landscape height */
+  .ch-canvas {
+    max-height: 58dvh;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+  }
+
+  .ch-main-grid.is-focus-arena .ch-canvas {
+    max-height: 68dvh;
+  }
+
+  .ch-garage-preview-wrap {
+    min-height: 155px;
+  }
+
+  .ch-garage-preview-canvas {
+    height: 155px;
+  }
+
+  /* Compact modals so live campaign battles fit cleanly on landscape phone */
+  .ch-modal {
+    padding: 4px 8px;
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+
+  .ch-modal-card {
+    padding: 8px 10px;
+    max-height: 97dvh;
+    overflow-y: auto;
+  }
+
+  .ch-modal-wide {
+    max-width: 100%;
+  }
+
+  #liveBattleModal .ch-canvas {
+    max-height: 56dvh;
+  }
+
+  #liveBattleModal .ch-trace-box {
+    min-height: 30px;
+    padding: 4px 7px;
+    font-size: 10.5px;
+  }
+
+  .ch-bm-hint {
+    display: none;
+  }
+
+  .ch-mod-grid,
+  .ch-mod-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .ch-mod-slot {
+    padding: 7px 8px;
+    gap: 5px;
+  }
+
+  .ch-squad-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .ch-palette-grid {
+    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+    gap: 5px;
+  }
+
+  .ch-log-list {
+    max-height: 92px;
+  }
+
+  .ch-cell {
+    min-height: 40px;
+  }
+
+  .ch-cell-title {
+    font-size: 11px;
+  }
+}
+
+/* Extra-small landscape phones (e.g. iPhone SE 667x375) */
+@media (orientation: landscape) and (max-width: 720px) and (max-height: 430px) {
+  .ch-header .ch-h1 {
+    font-size: 12.5px;
+  }
+  .ch-btn {
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+  .ch-campaign-grid {
+    grid-template-columns: minmax(0, 1.25fr) minmax(210px, 0.9fr);
+  }
+  .ch-garage-grid {
+    grid-template-columns: minmax(155px, 0.34fr) minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,35 @@
+/**
+ * Deterministic PRNG (Mulberry32) for reproducible 2D tactical simulations,
+ * instant replays, and headless campaign auto-resolution.
+ */
+class SeededRandom {
+          state        ;
+
+  constructor(seed        ) {
+    this.state = seed >>> 0;
+  }
+
+  /** Returns a deterministic float in [0, 1). */
+  next()         {
+    this.state = (this.state + 0x6d2b79f5) >>> 0;
+    let t = this.state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  /** Returns a float in [min, max). */
+  range(min        , max        )         {
+    return min + this.next() * (max - min);
+  }
+
+  /** Returns true with probability pct / 100. */
+  chance(pct        )          {
+    return this.next() * 100 < pct;
+  }
+
+  /** Returns current internal state so simulations can snapshot/resume. */
+  getState()         {
+    return this.state;
+  }
+}

@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-offline/
+dist-pwa/
 .DS_Store
 *.local
 coverage/
